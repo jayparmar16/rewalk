@@ -1,0 +1,9 @@
+.venv/
+.env
+.DS_Store
+~$*
+.ipynb_checkpoints/
+data/_dryrun_test_set/
+runs/
+*.zip
+__pycache__/

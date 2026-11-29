@@ -1,0 +1,15 @@
+[project]
+name = "rewalk"
+version = "0.1.0"
+description = "Brings the photos in a Property Condition Assessment (PCA) report up to date."
+requires-python = ">=3.12,<3.14"  # PyTorch has no wheels for 3.15 yet
+dependencies = [
+    "pymupdf",
+    "pillow",
+    "numpy",
+    "opencv-python-headless",
+    "openai",
+]
+
+[dependency-groups]
+dev = ["ipykernel", "nbformat", "nbclient", "pytest"]
