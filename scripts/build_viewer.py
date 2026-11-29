@@ -13,7 +13,8 @@ import os
 import sys
 from pathlib import Path
 
-EDIT_ORDER = ["same", "same_copy", "same_light", "same_view", "worse", "repaired", "cant_tell"]
+EDIT_ORDER = ["same", "same_mild", "same_hard", "same_copy", "same_light", "same_view", "worse", "worse_mild",
+              "worse_hard", "repaired", "repaired_mild", "repaired_hard", "cant_tell"]
 
 
 def main(root, test_set):
@@ -218,7 +219,8 @@ const VERDICTS = [
   ["cant_tell", "Can't tell", "--cant"], ["", "No match", "--none"],
 ];
 const VERDICT = Object.fromEntries(VERDICTS.map(([k, label, c]) => [k, { label, c }]));
-const EDIT = { same: "Same", same_copy: "Plain copy", same_light: "New light", same_view: "New viewpoint",
+const EDIT = { same: "Same", same_mild: "Same · mild", same_hard: "Same · hard", worse_mild: "Worse · mild",
+  worse_hard: "Worse · hard", repaired_mild: "Repaired · mild", repaired_hard: "Repaired · hard", same_copy: "Plain copy", same_light: "New light", same_view: "New viewpoint",
   worse: "Worse", repaired: "Repaired", cant_tell: "Can't tell" };
 const STORE = "rewalk-review";
 const marks = JSON.parse(localStorage.getItem(STORE) || "{}");

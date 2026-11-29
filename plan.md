@@ -255,12 +255,14 @@ This section records what was decided after the plan above was written. Where it
 - **No real sidewalk photos.** They're out of scope. AI-edited copies of the report photos stand in for new photos in both tests. The write-up must say so, and say that AI edits are likely easier to match than field photos.
 - **v1** (68 photos, mixed edits) is archived in `archive/test_set_v1_2026-11-24/`.
 - **v2, the "aligned" level**, is in `data/test_set/`: 26 items × 3 edits (same, worse, repaired) + 4 decoys = 82 photos in `set_1`-`set_3`, made with `gpt-image-1.5` at high input fidelity. The camera, framing and light are unchanged. Repaired edits are subtle on B2021-01, G2041-02, G2042-02 and G2031-01. `G2041-03_1` is the same picture as `B2011-02_2` (see the `also_matches` column).
-- **v3, capture variations, is being designed.** Each v2 edit gets a realistic re-shoot: a different angle, distance or zoom, and blur. These are graded by severity, as in HPatches, Revisited Oxford/Paris and ImageNet-C. The pilot of 3 photos is in `data/pilot_v3/` (open its `index.html`) and made by `scripts/pilot_capture_variations.py`.
-  - The AI viewpoint pass at low fidelity works: it shows real parallax, keeps the damage, and costs about 440 input and 1.9k output tokens per call.
-  - "Step back" makes up surroundings.
-  - The code warp (homography) is exact but only skews the image.
-  - Blur and zoom are done in code.
-  - Still to decide: which variations and severity levels, and mild/hard × 3 conditions (about 160 AI calls).
+- **v3, capture variations, is made** (Nov 29), in `data/test_set_v3/` (open its `index.html`). Every v2 photo gets two re-shoots, graded by severity as in HPatches, Revisited Oxford/Paris and ImageNet-C:
+  - **Mild:** the camera is turned about 15° by AI (`gpt-image-1.5` at low input fidelity, so the camera can move), then light motion blur is added in code.
+  - **Hard:** the camera is turned about 30° by AI, then code zooms to 75% of the view and adds gentle motion and defocus blur.
+  - That's 164 images: 52 each of same, worse and repaired, plus 8 decoys. They're in `mild/set_1-3` and `hard/set_1-3`; each set matches the v2 set, so it has one image of every report photo.
+  - `raw/` holds the AI result before blur and zoom, so the code effects can be re-tuned for free.
+  - The answer key adds `level`, `base_photo` and token counts. The run used 72k input and 318k output tokens, roughly $11-14 at list prices.
+  - A review found no label drift. Made by `scripts/make_capture_variations.py`. The pilots are in `data/pilot_v3/` and `data/pilot_v3b/`.
+- **Per report photo: 9 test images**, 3 conditions × 3 levels (aligned, mild, hard). 246 in all, with the decoys. Test 1 and Test 2 report accuracy by level.
 - `notebooks/make_ai_edits.ipynb` makes the test sets. It's generated from `scripts/build_ai_edits_notebook.py`, and `scripts/build_viewer.py` builds the review page.
 
 ### Platform requirements (agreed in the requirements interview)
@@ -292,5 +294,4 @@ This section records what was decided after the plan above was written. Where it
 
 ### Next steps
 
-1. Decide the v3 variations from the pilot, generate v3, and review it in the viewer.
-2. On the PC: run `uv sync`, copy `.env` over by hand, and then start milestone 1.
+1. On the PC: run `uv sync`, copy `.env` over by hand, and then start milestone 1.

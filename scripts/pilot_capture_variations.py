@@ -154,5 +154,56 @@ def main(root):
     print(len(rows), "pilot photos in", out_dir)
 
 
+def main_conditions(root, bases=("same", "repaired")):
+    """Pilot 2: do 'same' and 'repaired' keep their condition through the proposed mild and hard re-shoots?"""
+    load_env(root / ".env")
+    url = urlsplit(os.environ["AZURE_OPENAI_ENDPOINT"])
+    client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/", api_key=os.environ["AZURE_OPENAI_API_KEY"],
+                    max_retries=5)
+    model = os.environ["AZURE_OPENAI_IMAGE_DEPLOYMENT"]
+    v2 = list(csv.DictReader(open(root / "data/test_set/answer_key.csv")))
+    out_dir = root / "data/pilot_v3b"
+    (out_dir / "set_1").mkdir(parents=True, exist_ok=True)
+    recipes = {  # level: (AI view prompt, code effects applied after it)
+        "mild": (AI_VIEWS["ai_angle_15"], lambda im: motion_blur(im, 0.006)),
+        "hard": (AI_VIEWS["ai_angle_30"], lambda im: defocus(motion_blur(zoom(im, 0.75), 0.012), 0.004)),
+    }
+    rows, jobs = [], []
+
+    def add(source, verdict, edit, im, prompt="", usage=None):
+        photo = f"set_1/{secrets.token_hex(4)}.jpg"
+        im.save(out_dir / photo, "JPEG", quality=90)
+        rows.append(dict(photo=photo, set=1, report_photo=source, item_id="", expected_verdict=verdict, edit=edit,
+                         source=source, prompt=prompt, model=model if usage else "v2", checked="", notes="",
+                         input_tokens=getattr(usage, "input_tokens", ""), output_tokens=getattr(usage, "output_tokens", "")))
+
+    with ThreadPoolExecutor(4) as pool:
+        for name in PHOTOS:
+            source = f"data/old_photos/meridian_2018/{name}"
+            for verdict in bases:
+                base_row = next(r for r in v2 if r["source"] == source and r["edit"] == verdict)
+                base = Image.open(root / "data/test_set" / base_row["photo"]).convert("RGB")
+                add(source, verdict, f"{verdict}_0_v2", base, base_row["prompt"])
+                for level, (prompt, effects) in recipes.items():
+                    jobs.append((source, verdict, level, prompt, effects, pool.submit(ai_view, client, model, base, prompt)))
+        for source, verdict, level, prompt, effects, job in jobs:
+            try:
+                im, usage = job.result()
+            except Exception as e:
+                print("FAILED", source, verdict, level, e)
+                continue
+            add(source, verdict, f"{verdict}_{level}", effects(im), prompt, usage)
+            print("made", source.split("/")[-1], verdict, level, usage.input_tokens, usage.output_tokens)
+
+    with open(out_dir / "answer_key.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(len(rows), "pilot photos in", out_dir)
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    if len(sys.argv) > 2 and sys.argv[2] == "conditions":
+        main_conditions(Path(sys.argv[1]).resolve())
+    else:
+        main(Path(sys.argv[1]).resolve())
