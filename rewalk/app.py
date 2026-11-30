@@ -137,7 +137,7 @@ def make_app(runs=Path("runs"), port=None):
 
     @app.post("/api/runs")
     def start_run(pdf: UploadFile = File(...), photos: list[UploadFile] = File([]), report_date: str = Form(""),
-                  embedder: Literal["clip", "dinov2", "megaloc"] = Form("dinov2"),
+                  embedder: Literal["clip", "dinov2", "megaloc"] = Form("megaloc"),
                   picker: Literal["first", "lightglue", "vlm"] = Form("first"), verdicts: bool = Form(True)):
         if report_date:
             try:

@@ -13,10 +13,10 @@ import torch
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 TOP_K = 5
-# ponytail: provisional "no match" cutoffs, eyeballed from one run on set_1 (clip and dinov2 can not separate the 2 decoys cleanly). Test 1 sets them on set_1 + other-school photos.
+# "no match" cutoffs, set by Test 1 (2026-11-30) on set_1 of all three levels + 20 negatives (see results/test1/summary.md)
 CUTOFF = {
-    "first": {"clip": 0.75, "dinov2": 0.41, "megaloc": 0.30},  # cosine similarity of the top 1
-    "lightglue": 30,                                           # matched points that survive RANSAC (wrong pairs reached 15)
+    "first": {"clip": 0.7796, "dinov2": 0.6503, "megaloc": 0.1889},  # cosine similarity of the top 1
+    "lightglue": 21.0,                                               # matched points that survive RANSAC (on megaloc's top 5)
 }
 
 
@@ -97,7 +97,10 @@ def lightglue_inliers(pairs):
             if len(m) >= 8:
                 p0 = rbd(fa)["keypoints"][m[:, 0]].cpu().numpy()
                 p1 = rbd(fb)["keypoints"][m[:, 1]].cpu().numpy()
-                _, mask = cv2.findFundamentalMat(p0, p1, cv2.USAC_MAGSAC, 1.0, 0.999, 10000)
+                try:
+                    _, mask = cv2.findFundamentalMat(p0, p1, cv2.USAC_MAGSAC, 1.0, 0.999, 10000)
+                except cv2.error:  # degenerate matches (e.g. all on one line): no model, so no inliers
+                    mask = None
                 n = int(mask.sum()) if mask is not None else 0
             counts.append(n)
     del extractor, matcher, cache
@@ -117,7 +120,7 @@ The item may have changed (damage, repair) and the camera may have moved a littl
 Answer with the candidate's number, or 0 if none of them shows it."""
 
 
-def match(report_images, new_images, embed, picker="first", ask=None, embedder_name="dinov2", cutoff=None):
+def match(report_images, new_images, embed, picker="first", ask=None, embedder_name="megaloc", cutoff=None):
     """Returns one dict per new image: {report: index into report_images or None, score: float, top: [indexes]}."""
     vecs = embed(list(report_images) + list(new_images))  # report photos are embedded once, here
     sims = vecs[len(report_images):] @ vecs[:len(report_images)].T

@@ -24,7 +24,7 @@ def run(pdf_path, photos_dir, out_dir=None, **kw):
         raise
 
 
-def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="dinov2", picker="first",
+def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="megaloc", picker="first",
          ask=None, progress=print, verdicts=True):
     """Run everything; writes out_dir/results.json and out_dir/report.html and returns the results dict.
 
