@@ -33,7 +33,7 @@ uv run python -m rewalk <report.pdf> <photos_folder> [options]
 | Flag | What it does |
 |---|---|
 | `--report-date YYYY-MM-DD` | Use this as the report date. Without it, the date comes from the PDF's creation date (then its modified date). If neither gives a date, the run stops with an error. |
-| `--embedder clip\|dinov2\|megaloc` | The model that picks each new photo's top 5 report photos. Default `dinov2`. |
+| `--embedder clip\|dinov2\|megaloc` | The model that picks each new photo's top 5 report photos. Default `megaloc`, the best in Test 1. |
 | `--picker first\|lightglue\|vlm` | How to choose from the top 5: take the first, check with LightGlue (DISK points), or ask the VLM. Default `first`. |
 | `--no-verdict` | Skip the verdict step. No API calls are made (the `vlm` picker still calls the API). |
 | `--out FOLDER` | Where to write the run. Default `runs/<date-time>`. |
@@ -94,15 +94,30 @@ The tests use a fake model and a small generated PDF. They need no keys and no G
 uv run python scripts/build_pipeline_notebook.py .
 ```
 
-## "No match" cutoffs (provisional)
+## "No match" cutoffs
 
-A new photo whose best score is below the cutoff is "no match". These were eyeballed from one run on `set_1`. Test 1 sets the real ones.
+A new photo whose best score is below the cutoff is "no match". Test 1 set these on `set_1` (all three levels) plus 20 photos of other buildings (see the next section for the rules and results).
 
 | Picker | Embedder | Cutoff |
 |---|---|---|
-| `first` | clip | 0.75 (cosine similarity) |
-| `first` | dinov2 | 0.41 |
-| `first` | megaloc | 0.30 |
-| `lightglue` | any | 30 matched points that survive RANSAC |
+| `first` | clip | 0.7796 (cosine similarity) |
+| `first` | dinov2 | 0.6503 |
+| `first` | megaloc | 0.1889 |
+| `lightglue` | any | 21 matched points that survive RANSAC (set on MegaLoc's top 5) |
 
 The `vlm` picker has no cutoff; the VLM answers 0 when nothing fits. The code is in `rewalk/match.py`.
+
+On the AI-edited test photos the cutoffs are not far from the scores of real photos: the lowest correct MegaLoc score was 0.144 and the highest decoy 0.149. Treat them as a starting point on field photos.
+
+## Test 1
+
+Test 1 asks whether a VLM is needed to match photos. It compares CLIP, DINOv2 and MegaLoc (the top-5 retrieval), then three ways to make the final pick from MegaLoc's top 5: the first choice, LightGlue and the VLM (Luna). The rules were fixed in `plan.md` before the run ("Test 1 rules"), and the result is there too ("Milestone 3"). Short version: MegaLoc with the first choice is 97.2% right on the scored mild and hard photos (VLM 96.3%, LightGlue 76.9%), so no VLM is needed for matching. The test photos are AI-edited copies of the report photos, which are likely easier than real field photos.
+
+```
+uv run python scripts/test1.py
+```
+
+- It needs `data/` (the report PDF, `old_photos/`, `test_set/` and `test_set_v3/`) and, only for the first run, the Azure keys in `.env` for the VLM step.
+- It writes to `results/test1/`: `summary.md` (all the tables), `per_photo.csv` (one row per scored photo), `calibration.csv`, and `negatives.txt` (the 20 other-building photos used as "no match" examples). The files hold names and ids only, no images.
+- Everything slow is cached in `runs/test1_cache/` (the report photos, the embeddings, the LightGlue counts and the 162 VLM answers; gitignored). A second run reads the caches, makes no API calls, takes a few seconds and writes the same files. Delete a cache file to redo that part.
+- The scoring functions are tested in `tests/test_test1.py` (`uv run pytest -q`).

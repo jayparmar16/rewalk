@@ -277,7 +277,7 @@ This section records what was decided after the plan above was written. Where it
   - No item parsing: the verdict gets the text of the photo's page as context.
 - **Report date:** read from the PDF; `--report-date` overrides it. Stop with an error if neither gives a date.
 - **Photo date:** stored date only. Photos with no date, or older than the report, are set aside.
-- **Matching:** run locally. Embedding retrieval (CLIP ViT-L/14 baseline, DINOv2 ViT-B/14, MegaLoc), then the top 5 are re-checked by LightGlue (DISK) or the VLM. DINOv2 is the default until Test 1 decides. The newest photo per report photo wins.
+- **Matching:** run locally. Embedding retrieval (CLIP ViT-L/14 baseline, DINOv2 ViT-B/14, MegaLoc), then the top 5 are re-checked by LightGlue (DISK) or the VLM. DINOv2 was the default until Test 1 decided; Test 1 chose MegaLoc with the first-choice picker (see Milestone 3). The newest photo per report photo wins.
 - **Verdict:** `{same_item: yes/no/unsure, verdict: same/worse/repaired/cant_tell, reason: one line}`.
 - **Models:** use **gpt-5.6-luna** for everything first (verdicts and the Test 1 VLM). Its endpoint and key are separate from the image model's (`AZURE_OPENAI_CHAT_*` in `.env`). Once everything works with Luna, try others: Claude Sonnet 5.5 and Qwen are both on the same Azure resource as the image model. The "sol" models need a different set of credentials; ask the user when they're needed.
 - **Test 1:** set the no-match cutoff on `set_1` plus about 20 unedited photos of other schools, and score on `set_2` and `set_3`, plus v3 once it exists. The pass rule stays: at least 90% right, and no more than 5 points behind the VLM.
@@ -286,7 +286,7 @@ This section records what was decided after the plan above was written. Where it
 - **Milestones:**
   1. The package and notebook. **Done 2026-11-29.**
   2. The FastAPI app. **Done 2026-11-30.**
-  3. Test 1, its harness and its run.
+  3. Test 1, its harness and its run. **Done 2026-11-30.**
   4. Test 2, its harness and its run.
 - **Agents:** Claude plans. Two Sonnet 5.5 subagents at high effort do the work: a developer, who writes simple code and small pytest tests with a fake model, and a verifier, who runs the tests and a real run, checks the code against these requirements, and updates `README.md` and `plan.md`. Azure calls are allowed.
 - **Docs:** only `README.md` and `plan.md`.
@@ -299,7 +299,7 @@ The package, the CLI, the notebook and the tests are built and checked. `uv run 
 - **Code:** `rewalk/` has `pdf.py`, `photos.py`, `match.py`, `llm.py`, `verdict.py`, `web_report.py` and `pipeline.py`; the CLI is `python -m rewalk`. `scripts/build_pipeline_notebook.py` copies the module code into `notebooks/pipeline.ipynb` (the notebook runs end to end).
 - **New deps:** `torch` and `torchvision` (from the `pytorch-cu128` index), `transformers`, `lightglue` (from GitHub), `pillow-heif`. `lightglue` needs git on PATH.
 - **OpenAI client:** the plain `OpenAI` class with `base_url = <scheme>://<host>/openai/v1/` (taken from `AZURE_OPENAI_CHAT_ENDPOINT`, so any path on it is ignored), `api_key` from `AZURE_OPENAI_CHAT_API_KEY`, and `model` = the deployment name. There's no `AzureOpenAI` class and no `api-version`. Answers use strict `json_schema`.
-- **Provisional no-match cutoffs** (eyeballed on one `set_1` run; Test 1 sets the real ones): `first` picker, cosine similarity of the top 1: clip 0.75, dinov2 0.41, megaloc 0.30. `lightglue` picker: 30 matched points after RANSAC (wrong pairs reached 15). The `vlm` picker has no cutoff; the VLM answers 0.
+- **Provisional no-match cutoffs** (replaced by the Test 1 cutoffs in Milestone 3; eyeballed on one `set_1` run; Test 1 sets the real ones): `first` picker, cosine similarity of the top 1: clip 0.75, dinov2 0.41, megaloc 0.30. `lightglue` picker: 30 matched points after RANSAC (wrong pairs reached 15). The `vlm` picker has no cutoff; the VLM answers 0.
 - **Quick `set_1` results** (28 photos: 26 real, 2 decoys; `first` picker, top 1 only): dinov2 got 25 of 26 right and rejected 1 of 2 decoys; megaloc got 26 of 26 and rejected 2 of 2; clip got 23 of 26 and rejected 0 of 2.
 - **Verdicts on `set_1`** (dinov2, Luna, 26 calls, about 80 seconds in all): 18 of 25 right on correctly matched photos. Worse 7 of 7, same 8 of 9, repaired 3 of 9 (6 called "same", 1 same called "repaired"). The one decoy that got through to the verdict was called `cant_tell` with `same_item: no`. The subtle repaired edits are where it fails.
 - **Near-duplicate report photos.** The reader finds 453 images on the Meridian PDF, not 51. It merges only byte-identical images, so the PDF's recompressed copies of the same picture stay as separate report photos with different `source_sha256`. Test 1 scoring must credit a match to any report photo that is the same picture as the answer key's. The developer used a 32x24 grayscale correlation above 0.95 (plus a `source_sha256` match against `data/old_photos/meridian_2018/`).
@@ -321,16 +321,70 @@ The FastAPI app is built and checked. `uv run pytest -q` passes (30 tests).
 - **Known limits, now fixed (2026-11-30):** upload limit of 4 GB (`max_body_size`, 413) and 5000 photos (`form_limits`); `Host` must be `127.0.0.1` or `localhost` (with the port), else 403 (`[::1]`, other cases and a missing Host are refused too); the page resumes the full progress log after a reload, and a click on a run shows its log; `status.json` is written atomically; macOS `._*` files are skipped at upload (so the dot-drop in the name no longer matters).
 - **UI checked in a real browser (Edge through Playwright, 2026-11-30):** upload of the PDF and `set_1` folder, progress, reload mid-run, finished run, `report.html` (507 images, 0 broken), the no-PDF, no-photo and no-date errors all worked. Fixed: the log box showed the oldest lines, not the newest; `/favicon.ico` gave a 404. Left (cosmetic): a missing PDF shows only the browser's own "Please select a file" bubble; the report has no link back to the runs list; the form keeps its files after a start; the report's "no new photo" list includes the PDF's logos.
 
-### Next steps: milestone 3, Test 1 (the harness and the run)
+### Milestone 3: done (2026-11-30)
 
-Build the harness in the package (or `scripts/`), then run it. What Test 1 needs, from the decisions above:
+Test 1 is built, run and checked. `uv run pytest -q` passes (35 tests). The harness is `scripts/test1.py` (its scoring functions are tested in `tests/test_test1.py`); results are in `results/test1/` (`summary.md`, `per_photo.csv`, `calibration.csv`, `negatives.txt`). Everything slow is cached in `runs/test1_cache/` (gitignored), so a re-run reads the caches, makes no API call, takes about 5 seconds and writes identical files. The rules in "Test 1 rules" below were followed unchanged.
 
-1. **Models:** CLIP ViT-L/14 (baseline), DINOv2 ViT-B/14 and MegaLoc, each as the top-5 retriever; then the final pick three ways: the first choice, LightGlue (DISK), and the VLM (Luna).
-2. **No-match cutoff:** set it on `set_1` plus about 20 unedited photos of other schools, for each model. The provisional numbers in `README.md` get replaced.
-3. **Scoring:** on `set_2` and `set_3`, plus the v3 `mild` and `hard` sets. Report right-match rates by level (aligned, mild, hard) and by edit type, top 1 and top 5.
-4. **Near-duplicates:** the reader keeps recompressed copies as separate report photos, so credit a match to any report photo that is the same picture as the answer key's (32x24 grayscale correlation above 0.95, or the same `source_sha256`; the `also_matches` column too). Decoys should end as "no match".
-5. **Pass rule:** a free option (first choice or LightGlue) passes if it is at least 90% right and no more than 5 points behind the VLM, on the scored photos. Fix these numbers before running.
-6. Then milestone 4: Test 2, with Luna first.
+**Setup, as the rules say:** gallery = the 453 report photos the reader finds in the Meridian PDF, in 227 near-duplicate groups (largest 4). Calibration = 84 `set_1` photos (aligned, mild, hard; 78 real, 6 decoys) + 20 negatives. Scored = 162 photos (`set_2` and `set_3` of all three levels; 156 real, 6 decoys). Dates are ignored.
+
+**Step 1: embedders** (scored photos; top-1 and top-5 over the real photos, "with cutoff" over all photos including decoys)
+
+| group | embedder | top-1 | top-5 | right with cutoff |
+|---|---|---|---|---|
+| mild+hard (108) | clip | 77/104 (74.0%) | 95/104 (91.3%) | 69/108 (63.9%) |
+| mild+hard (108) | dinov2 | 95/104 (91.3%) | 101/104 (97.1%) | 86/108 (79.6%) |
+| mild+hard (108) | **megaloc** | **104/104 (100%)** | **104/104 (100%)** | **105/108 (97.2%)** |
+| aligned (54) | clip | 50/52 (96.2%) | 51/52 (98.1%) | 43/54 (79.6%) |
+| aligned (54) | dinov2 | 48/52 (92.3%) | 52/52 (100%) | 44/54 (81.5%) |
+| aligned (54) | megaloc | 52/52 (100%) | 52/52 (100%) | 54/54 (100%) |
+
+**Best embedder: MegaLoc** (top-5 on scored mild+hard: 104 of 104; dinov2 101, clip 95).
+
+**Step 2: pickers on MegaLoc's top 5** (right picks, decoys included; the first choice uses MegaLoc's cutoff)
+
+| group | photos | first choice | LightGlue | VLM (Luna) |
+|---|---|---|---|---|
+| aligned | 54 | 54 (100%) | 50 (92.6%) | 52 (96.3%) |
+| mild | 54 | 53 (98.1%) | 44 (81.5%) | 54 (100%) |
+| hard | 54 | 52 (96.3%) | 39 (72.2%) | 50 (92.6%) |
+| **mild+hard** | 108 | **105 (97.2%)** | 83 (76.9%) | 104 (96.3%) |
+| all scored | 162 | 159 (98.1%) | 133 (82.1%) | 156 (96.3%) |
+
+**Pass rule** (scored mild+hard): the first choice has 97.2%, at least 90% and no more than 5 points behind the VLM's 96.3% (threshold 91.3%), so it passes. LightGlue has 76.9% and fails. **Winner: the first choice, with MegaLoc, no VLM for matching.** The pipeline defaults are now `megaloc` and `first` (CLI, `rewalk/pipeline.py`, `rewalk/match.py`, the app's form and the page's drop-down).
+
+**Cutoffs** (set on the 104 calibration photos by the rule: most right picks, midpoint of the tied range): first choice, cosine of the top 1: clip 0.7796, dinov2 0.6503, **megaloc 0.1889**; LightGlue on MegaLoc's top 5: **21 inliers** after RANSAC. They are in `rewalk/match.py`. The VLM has no cutoff.
+
+**VLM cost:** 162 calls, 258,073 input and 87,673 output tokens (about 1,600 in and 540 out per call), 940 s in all (5.8 s per call). The first choice and the cutoff cost nothing per photo. A CLI run on the Meridian PDF and `data/test_set_v3/hard/set_2` (27 photos, `--no-verdict`, the new defaults) took 21 s: 25 photos replaced a report photo, 2 had no match. All 25 replaced the right photo; the 2 are the decoy and the roof photo below.
+
+**Caveat: the test photos are AI-edited copies** of the report photos (plus AI re-shoots at 15 and 30 degrees), likely easier to match than real field photos. These numbers say "a free matcher is enough on this set"; they don't promise the same on real new photos. The write-up must say so.
+
+**Audit by the verifier (2026-11-30).** All numbers above were recomputed by an independent script from `per_photo.csv` and the two answer keys and match the harness exactly (every table cell, the top-1 and top-5 rows, the pass rule, the three cutoffs, and the VLM token and time totals from the cache). No bug was found and no Test 1 number changed.
+
+- **Near-duplicate groups.** The 453 gallery photos are 227 groups because the PDF shows nearly every photo twice: once as the report photo (about 307x230) and once more as a 300x300 appendix thumbnail (stretched). In 216 of the 217 multi-photo groups every pair has thumbnail correlation of 0.995 or more (most 1.000). The groups of 3 and 4 are one picture used on several pages. A contact-sheet check of 37 groups (33 from sheets and 4 of the 6 groups of 3 or 4 at larger size) found each a true match. Two of those larger groups (`p044_2`, `p065_2`, `p162_2`, `p171_3` and `p045_1`, `p058_2`, `p163_3`, `p167_2`) carry different date stamps (1/9/18 and 1/10/18) on the same view, so "same picture" there means "same view"; no answer key points at them. **One false merge:** `p018_1` and `p019_1` (correlation 0.957) are two different pie charts, so the true count is 228 groups. They are not photos and no answer-key photo points to them, so no score is touched. Every real key photo has an exact `source_sha256` match in the gallery (150 with one, the 6 `also_matches` photos with two), and every credited set is 2 pictures (the 307x230 copy and its 300x300 copy), or 4 for the `also_matches` item.
+- **Reliance on group credit.** About half of all right picks are the other copy of the right picture, not the exact file the key points to: 75 of 153 right first-choice picks and 80 of 152 right VLM picks. This is correct (it is the same picture), but the headline depends on it. Scored with the exact file only, mild+hard would be 57% for the first choice and LightGlue and 51% for the VLM.
+- **Calibration and scored photos share items.** No file is in both, but all 26 report photos appear in `set_1`, `set_2` and `set_3` (one edit type each), and the aligned, mild and hard photos of one item come from one base photo. So the cutoffs were set on the same 26 scenes they are scored on, and the 156 real scored photos are really 26 scenes. Only the 20 negatives (other buildings) and the 6 decoys test the cutoff on pictures of other places.
+- **Cutoff margin (MegaLoc, first choice) is thin on the scored photos.**
+  - Calibration: the highest decoy or negative scores 0.1452 and the lowest correct real photo 0.2326, a gap of 0.088 with the cutoff in the middle (0.1889). 78 of 78 real top-1 are correct and all 26 decoys and negatives are rejected.
+  - Scored: the highest decoy is 0.1491 (6 decoys) and the lowest correct real photos are 0.1440, 0.1464 and 0.1551. **The two ranges overlap**: no cutoff separates them. The three real photos below the 0.1889 cutoff are the 3 first-choice misses, all of the roof item `B3011-02` (`mild set_2/151bf9f9` worse, `hard set_2/f757220c` worse, `hard set_3/db4641e5` repaired; the roof is changed a lot, so it matches weakly). A cutoff picked after seeing the scored photos (about 0.15) would give 2 misses, not 3, so the calibrated cutoff got no unfair help. The decoy test is small: 4 decoys in mild+hard, 6 in all scored.
+  - LightGlue: the highest decoy or negative reaches 24 inliers in calibration (a wrong photo can score 24) and the lowest correct real photo has 11. Scored decoys max at 11, and 22 of 156 real photos have no candidate at or above 21. The two ranges overlap, which is why it loses.
+- **Pass-rule margin.** The first choice and the VLM are 1 photo apart (105 vs 104 of 108). Wilson 95% intervals are about 92 to 99% and 91 to 98%, on only 26 scenes. "Both pass" is solid (both are far above 90%); "the first choice beats the VLM" is not.
+- **VLM misses (4 in mild+hard, 6 in all).** The VLM followed the first choice almost always (it chose candidate 1 in 142 of 162 calls; the candidates are shown in MegaLoc's rank order, so it is not independent of MegaLoc). Four of its misses are real photos where it picked a different report photo of the same place: `hard set_2/249e7d2a`, `hard set_3/dcd83601` and aligned `set_3/9af86519` all picked `p159_2` (the same facade of item `G2041-03_1` from another angle, with a chain-link fence like the edited image), and `hard set_2/cd76a56d` picked `p135_3` (another shot of the same ramp and slab). Under the rule they are wrong, but a person could call them defensible. The other 2 misses are decoys (road cracks) matched to `p023_1` and `p136_1`; those are truly wrong.
+- **`also_matches`: not a scoring bug.** The key credits both `G2041-03_1` and `B2011-02_2` (the same picture filed under two items) with both of their copies, 4 report ids in all (`p030_2;p141_1;p156_1;p206_2`), and the harness did exactly that. On the 6 photos of that item the first choice and LightGlue were right 6 of 6 and the VLM 3 of 6. The VLM's `p159_2` is a different picture, so `set_3/9af86519` is wrong by the rule.
+- **Negatives.** The 20 (seed 0) are all real outdoor photos from `lyles_crouch_2021`, `transportation_2021`, `barrett_2021`, `jh_johnson_2018`, `mpd4d_2014`, `mpd5d_2014`, `gw_middle_2021` and `one_judiciary_2014`: none from Meridian or Payne, none a map or a drawing. Their best thumbnail correlation to any Meridian photo is 0.72, so none is a near-duplicate. Notes: `transportation_2021/key-01_1` is a close-up of roof flashing, `jh_johnson_2018/B2021-01_2` is two stacked photos in one image, and the pool includes police-station, courthouse and transport reports, not only schools.
+- **Leakage.** None found. The picks come only from embeddings, LightGlue counts and the VLM's answer; the answer-key columns are read to build the acceptable sets and the output rows, and are used only to score (and to set cutoffs on the calibration photos, as the rules say). The VLM gets only the generic prompt in `rewalk/match.py` and the images (the new photo, then the five candidates); no file name, item id, edit type or edit prompt is sent. Overlap checks: no photo is in both calibration and scored; every scored key photo appears exactly once in `per_photo.csv` (162); decoys count right only for "no match"; Payne and Meridian are not among the negatives.
+- **Small code change checked:** `lightglue_inliers` catches `cv2.error` from `findFundamentalMat` and counts the pair as 0 inliers. This is fine (a degenerate match set has no model, so no inliers, the same as the `len(m) < 8` case) and it changed no Test 1 number.
+- **Still open (small):** `notebooks/pipeline.ipynb` and `scripts/build_pipeline_notebook.py` still use `dinov2` in their examples and hold older code; rebuild the notebook if you use it. `tests/test_test1.py` covers the scoring functions, not the whole script.
+
+### Next steps: milestone 4, Test 2 (the harness and the run)
+
+Test 2 asks how well the whole tool works. Run it with **Luna first** (gpt-5.6-luna), then try Claude Sonnet 5.5 and Qwen if time allows. The matcher is fixed by Test 1: MegaLoc, the first choice, cutoff 0.1889. As the plan says:
+
+1. **Runs:** every model runs the pipeline **3 times** on the same photos.
+2. **Verdicts:** score each verdict (same, worse, repaired, cant_tell) against the answer key, and against the baseline of always saying "same" (the report's text can't know about our edits). Report by level (aligned, mild, hard) and by edit type. The quick `set_1` runs showed that subtle repaired edits are the weak spot (about 3 of 9 right).
+3. **Consistency:** how often each photo gets the same answer on the 3 runs.
+4. **Wrong-photo check:** give a wrong report photo on purpose and see whether `same_item` says "no" (decoys and swapped pairs).
+5. **Cost and time per item,** compared with about $10,000 for a new assessment. Luna's tokens and seconds are already recorded per call.
+6. Score matching with the Test 1 method, and write the results in a new "Milestone 4: done" section here.
 
 ### Test 1 rules (fixed before running, 2026-11-30)
 
