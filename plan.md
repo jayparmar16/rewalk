@@ -331,3 +331,17 @@ Build the harness in the package (or `scripts/`), then run it. What Test 1 needs
 4. **Near-duplicates:** the reader keeps recompressed copies as separate report photos, so credit a match to any report photo that is the same picture as the answer key's (32x24 grayscale correlation above 0.95, or the same `source_sha256`; the `also_matches` column too). Decoys should end as "no match".
 5. **Pass rule:** a free option (first choice or LightGlue) passes if it is at least 90% right and no more than 5 points behind the VLM, on the scored photos. Fix these numbers before running.
 6. Then milestone 4: Test 2, with Luna first.
+
+### Test 1 rules (fixed before running, 2026-11-30)
+
+These settle what the list above leaves open. They are not changed after the results are in.
+
+- **Gallery:** all report photos the reader finds in the Meridian PDF (453), not only the 51 in `data/old_photos/`.
+- **Calibration photos:** `set_1` of all three levels (aligned, mild, hard; 26 real photos and 2 or 3 decoys each), plus **20 negatives**: unedited outdoor report photos of other schools, picked at random (fixed seed) from `data/old_photos/` of the other reports. Payne is left out, because the decoys are edited Payne photos. Dates are ignored in Test 1.
+- **Scored photos:** `set_2` and `set_3` of all three levels. None of them is used for calibration.
+- **A pick is right** when a real photo gets a report photo that is the same picture as the answer key's (same `source_sha256`, 32x24 grayscale correlation above 0.95, or `also_matches`), or when a decoy gets "no match". Wrong otherwise, including "no match" for a real photo.
+- **Cutoff:** for each embedder (with the first choice) and for LightGlue, the cutoff is the value that gives the most right picks on the calibration photos. On a tie, it's the midpoint of the tied range. The VLM has no cutoff; it answers "none" itself.
+- **Best embedder:** the one with the highest top-5 rate on the scored mild and hard photos (the right report photo is anywhere in its top 5). A tie goes to the higher first-choice accuracy. Only the best embedder's top 5 goes on to step 2.
+- **Step 2:** the first choice, LightGlue (DISK) and the VLM (Luna) each pick from the best embedder's top 5, on the same photos.
+- **Pass rule:** it's judged on the **scored mild and hard photos together**. They stand in for field photos, because the aligned copies share most of their pixels with the report photo. A free option passes if it is at least 90% right and no more than 5 points behind the VLM. If both pass, the free option with more right picks wins (on a tie, the first choice, because it's cheaper). Aligned results are reported too, but they don't decide anything.
+- **After the test:** the pipeline's default embedder, picker and cutoffs are set from these results.
