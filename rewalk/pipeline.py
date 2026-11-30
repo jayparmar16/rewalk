@@ -1,0 +1,89 @@
+"""The whole run: read the report, read the photos, match, pick the newest, get verdicts, write the report."""
+import json
+import shutil
+import time
+from datetime import datetime
+from pathlib import Path
+
+from PIL import Image
+
+from . import llm, match, pdf, photos, verdict, web_report
+
+
+def run(pdf_path, photos_dir, out_dir=None, *, report_date=None, embedder="dinov2", picker="first",
+        ask=None, progress=print, verdicts=True):
+    """Run everything; writes out_dir/results.json and out_dir/report.html and returns the results dict.
+
+    embedder: "clip", "dinov2", "megaloc", or a function(list of PIL images) -> unit vectors (for tests).
+    ask: the VLM function ask(prompt, images, schema) -> dict. Defaults to the Azure one.
+    progress: called with a short text message at each step.
+    """
+    pdf_path, photos_dir = Path(pdf_path), Path(photos_dir)
+    out = Path(out_dir or Path("runs") / datetime.now().strftime("%Y-%m-%d_%H%M%S"))
+    out.mkdir(parents=True, exist_ok=True)
+    ask = ask or llm.ask_json
+    embed = match.EMBEDDERS[embedder] if isinstance(embedder, str) else embedder
+    name = embedder if isinstance(embedder, str) else getattr(embedder, "__name__", "custom")
+
+    progress("Reading the report")
+    (out / "inputs").mkdir(exist_ok=True)
+    shutil.copy(pdf_path, out / "inputs" / "report.pdf")
+    report = pdf.read_report(pdf_path, out, report_date)
+    progress(f"Report dated {report['date']}: {len(report['photos'])} photos on {report['n_pages']} pages")
+
+    progress("Reading the new photos")
+    usable, aside = photos.read_photos(photos_dir, report["date"])
+    shutil.copytree(photos_dir, out / "inputs" / "photos", dirs_exist_ok=True)
+    (out / "photos").mkdir(exist_ok=True)
+    images = {}
+    for i, p in enumerate(usable + aside):  # a small JPEG of each, for the web report (browsers can't show HEIC)
+        images[p["name"]] = im = photos.load_image(p["path"])
+        p["image"] = f"photos/{i:04d}.jpg"
+        small = im.copy()
+        small.thumbnail((1600, 1600))
+        small.save(out / p["image"], quality=88)
+    progress(f"{len(usable)} usable photos, {len(aside)} set aside")
+
+    matches, no_match = [], []
+    if usable and report["photos"]:
+        progress(f"Matching with {name} + {picker}")
+        old_images = [Image.open(out / p["path"]).convert("RGB") for p in report["photos"]]
+        found = match.match(old_images, [images[p["name"]] for p in usable], embed, picker, ask, name)
+        for p, f in zip(usable, found):
+            if f["report"] is None:
+                no_match.append({"name": p["name"], "image": p["image"], "score": f["score"]})
+            else:
+                matches.append({"name": p["name"], "image": p["image"], "date": p["date"], "path": p["path"],
+                                "report": f["report"], "report_photo": report["photos"][f["report"]]["id"], "score": f["score"]})
+    else:  # a report with no photos (e.g. a scanned PDF): nothing to match against
+        no_match = [{"name": p["name"], "image": p["image"], "score": 0.0} for p in usable]
+    winners, losers = match.newest_wins(matches)
+
+    replaced = []
+    for n, (j, m) in enumerate(sorted(winners.items()), 1):
+        old = report["photos"][j]
+        v = None
+        if verdicts:
+            progress(f"Verdict {n}/{len(winners)}: {old['id']}")
+            try:
+                v = verdict.get_verdict(ask, Image.open(out / old["path"]).convert("RGB"), images[m["name"]], old["text"])
+            except Exception as err:  # keep going; one bad answer shouldn't lose the whole run
+                v = {"error": str(err)}
+        replaced.append({"report_photo": old["id"], "name": m["name"], "image": m["image"], "date": m["date"],
+                         "score": m["score"], "verdict": v})
+
+    results = {
+        "created": datetime.now().isoformat(timespec="seconds"), "pdf": pdf_path.name, "report_date": report["date"],
+        "settings": {"embedder": name, "picker": picker, "verdicts": verdicts},
+        "report": {k: report[k] for k in ("n_pages", "photos", "logos_dropped", "merged")},
+        "pages": {str(k): v for k, v in report["pages"].items()},
+        "replaced": replaced,
+        "set_aside": [{k: p[k] for k in ("name", "image", "date", "reason")} for p in aside],
+        "no_match": no_match,
+        "newer_found": [{"name": m["name"], "image": m["image"], "report_photo": m["report_photo"], "score": m["score"]} for m in losers],
+        "no_new_photo": [p["id"] for j, p in enumerate(report["photos"]) if j not in winners],
+    }
+    (out / "results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+    web_report.write_report(results, out / "report.html")
+    progress(f"Done: {out / 'report.html'}")
+    return results

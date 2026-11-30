@@ -1,0 +1,63 @@
+import json
+
+import numpy as np
+import pytest
+from conftest import noise, save_jpg
+
+from rewalk import match
+from rewalk.pipeline import run
+
+
+def fake(images):
+    """A cheap stand-in for an embedding model: an 8x8 gray thumbnail, centred and normalised."""
+    v = np.stack([np.asarray(im.convert("L").resize((8, 8)), dtype=float).ravel() for im in images])
+    v -= v.mean(axis=1, keepdims=True)
+    return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
+
+
+def fake_ask(prompt, images, schema):
+    if "choice" in schema["properties"]:
+        return {"choice": 1}  # the first candidate
+    return {"same_item": "yes", "verdict": "repaired", "reason": "looks new", "_usage": {"tokens_in": 10, "tokens_out": 5, "seconds": 0.1}}
+
+
+@pytest.mark.parametrize("picker", ["first", "vlm"])
+def test_end_to_end(pdf_path, tmp_path, monkeypatch, picker):
+    monkeypatch.setitem(match.CUTOFF["first"], "fake", 0.9)
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    photo_a = noise(1)  # the same picture as the report's photo A (page 1)
+    save_jpg(photo_a, photos / "a_old.jpg", "2026:11:14 12:00:00")
+    save_jpg(photo_a, photos / "a_newest.jpg", "2026:11:15 12:00:00")
+    save_jpg(noise(99), photos / "stranger.jpg", "2026:11:14 12:00:00")   # matches nothing
+    save_jpg(photo_a, photos / "too_old.jpg", "2001:01:01 12:00:00")
+    save_jpg(photo_a, photos / "undated.jpg")
+
+    lines = []
+    res = run(pdf_path, photos, tmp_path / "run", embedder=fake, picker=picker, ask=fake_ask, progress=lines.append)
+
+    assert {p["name"]: p["reason"] for p in res["set_aside"]} == {"too_old.jpg": "older than report", "undated.jpg": "needs a date"}
+    if picker == "first":
+        assert [r["name"] for r in res["replaced"]] == ["a_newest.jpg"]
+        assert res["replaced"][0]["report_photo"] == "p001_1"
+        assert res["replaced"][0]["verdict"]["verdict"] == "repaired"
+        assert [m["name"] for m in res["newer_found"]] == ["a_old.jpg"]
+        assert [m["name"] for m in res["no_match"]] == ["stranger.jpg"]
+        assert "p001_1" not in res["no_new_photo"] and len(res["no_new_photo"]) == 3
+    else:  # the fake VLM always picks candidate 1, so every usable photo is matched
+        assert res["no_match"] == [] and len(res["replaced"]) >= 1
+    assert lines and (tmp_path / "run" / "results.json").exists()
+    html = (tmp_path / "run" / "report.html").read_text(encoding="utf-8")
+    assert "AI-edited" in html and "a_newest.jpg" in html
+    assert json.loads((tmp_path / "run" / "results.json").read_text())["report_date"] == "2020-01-15"
+
+
+def test_report_without_photos_lists_new_photos_as_no_match(tmp_path):
+    import pymupdf
+    doc = pymupdf.open()
+    doc.new_page().insert_text((50, 50), "a scanned report")
+    doc.save(tmp_path / "empty.pdf")
+    (tmp_path / "photos").mkdir()
+    save_jpg(noise(1), tmp_path / "photos" / "x.jpg", "2026:11:14 12:00:00")
+    res = run(tmp_path / "empty.pdf", tmp_path / "photos", tmp_path / "run", report_date="2018-03-14", embedder=fake, progress=lambda m: None)
+    assert [m["name"] for m in res["no_match"]] == ["x.jpg"] and res["replaced"] == []
