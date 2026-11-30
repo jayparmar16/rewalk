@@ -284,7 +284,7 @@ This section records what was decided after the plan above was written. Where it
 - **Test 2:** as in the plan, with Luna first.
 - **Machine:** the work moves to the user's PC (RTX 3080 10 GB, 32 GB RAM, 200+ GB free). Use Python 3.12 or 3.13 with uv (`pyproject.toml`), because PyTorch has no 3.15 wheels.
 - **Milestones:**
-  1. The package and notebook.
+  1. The package and notebook. **Done 2026-11-29.**
   2. The FastAPI app.
   3. Test 1, its harness and its run.
   4. Test 2, its harness and its run.
@@ -292,6 +292,24 @@ This section records what was decided after the plan above was written. Where it
 - **Docs:** only `README.md` and `plan.md`.
 - **Git:** a baseline commit on `master`; development happens on a `platform` branch. Nothing is pushed anywhere, because the report photos stay private.
 
-### Next steps
+### Milestone 1: done (2026-11-29)
 
-1. On the PC: run `uv sync`, copy `.env` over by hand, and then start milestone 1.
+The package, the CLI, the notebook and the tests are built and checked. `uv run pytest -q` passes (10 tests). `README.md` has setup, flags and the run-folder layout.
+
+- **Code:** `rewalk/` has `pdf.py`, `photos.py`, `match.py`, `llm.py`, `verdict.py`, `web_report.py` and `pipeline.py`; the CLI is `python -m rewalk`. `scripts/build_pipeline_notebook.py` copies the module code into `notebooks/pipeline.ipynb` (the notebook runs end to end).
+- **New deps:** `torch` and `torchvision` (from the `pytorch-cu128` index), `transformers`, `lightglue` (from GitHub), `pillow-heif`. `lightglue` needs git on PATH.
+- **OpenAI client:** the plain `OpenAI` class with `base_url = <scheme>://<host>/openai/v1/` (taken from `AZURE_OPENAI_CHAT_ENDPOINT`, so any path on it is ignored), `api_key` from `AZURE_OPENAI_CHAT_API_KEY`, and `model` = the deployment name. There's no `AzureOpenAI` class and no `api-version`. Answers use strict `json_schema`.
+- **Provisional no-match cutoffs** (eyeballed on one `set_1` run; Test 1 sets the real ones): `first` picker, cosine similarity of the top 1: clip 0.75, dinov2 0.41, megaloc 0.30. `lightglue` picker: 30 matched points after RANSAC (wrong pairs reached 15). The `vlm` picker has no cutoff; the VLM answers 0.
+- **Quick `set_1` results** (28 photos: 26 real, 2 decoys; `first` picker, top 1 only): dinov2 got 25 of 26 right and rejected 1 of 2 decoys; megaloc got 26 of 26 and rejected 2 of 2; clip got 23 of 26 and rejected 0 of 2.
+- **Verdicts on `set_1`** (dinov2, Luna, 26 calls, about 80 seconds in all): 18 of 25 right on correctly matched photos. Worse 7 of 7, same 8 of 9, repaired 3 of 9 (6 called "same", 1 same called "repaired"). The one decoy that got through to the verdict was called `cant_tell` with `same_item: no`. The subtle repaired edits are where it fails.
+- **Near-duplicate report photos.** The reader finds 453 images on the Meridian PDF, not 51. It merges only byte-identical images, so the PDF's recompressed copies of the same picture stay as separate report photos with different `source_sha256`. Test 1 scoring must credit a match to any report photo that is the same picture as the answer key's. The developer used a 32x24 grayscale correlation above 0.95 (plus a `source_sha256` match against `data/old_photos/meridian_2018/`).
+- **Report-reader facts for the other PDFs:** the PDF metadata date is wrong on `mpd4d_2014` and `mpd5d_2014`, so use `--report-date` for those. `mpd5d_2021` is scanned and gives 0 photos; with 0 report photos every usable new photo goes to "no match".
+- **Report date:** a PDF date like `D:00000000` counts as no date. The error with no date and no override is a one-line message from the CLI.
+- **Known gaps (small):** a corrupt or non-image file with a photo extension (such as a macOS `._x.jpg`) crashes the run; it should be set aside. A failed run leaves an empty `runs/<date-time>/` folder. The report shows the LightGlue score as a point count, not a similarity.
+
+### Next steps: milestone 2, the FastAPI app
+
+1. A local FastAPI app with one plain HTML/JS page: upload a PCA PDF and a photo folder (JPEG, PNG or HEIC), run `rewalk.pipeline.run` in the background (it already takes a `progress` callback), show progress, and list past runs from `runs/` on the home page.
+2. Serve each run's `report.html` and its relative images from `runs/<date-time>/`.
+3. Fix the two small gaps above (bad image files, empty run folders on error).
+4. Then milestone 3: the Test 1 harness and run.

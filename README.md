@@ -1,0 +1,88 @@
+# Re-Walk
+
+Re-Walk brings the photos in a Property Condition Assessment (PCA) report up to date.
+
+You give it one PCA report (PDF) and a folder of new property photos. It finds which new photo shows the same thing as each report photo, keeps the most recent one, and says whether the item looks **same, worse, repaired, or can't tell**. It then writes a web report with the PDF page, the old image, the new image and the verdict.
+
+The plan, the test design and the decisions so far are in `plan.md`.
+
+## Setup
+
+Tested on Windows 11. You need [uv](https://docs.astral.sh/uv/) and git. Python 3.12 or 3.13 is used (PyTorch has no wheels for 3.15 yet).
+
+```
+uv sync
+```
+
+Then create a `.env` file in the project root. The verdict step needs these keys (values are never printed or saved):
+
+- `AZURE_OPENAI_CHAT_ENDPOINT`
+- `AZURE_OPENAI_CHAT_API_KEY`
+- `AZURE_OPENAI_CHAT_DEPLOYMENT`
+
+The scripts that make the test photos also use `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_IMAGE_DEPLOYMENT`. The tool itself doesn't.
+
+**CUDA note.** `pyproject.toml` pulls PyTorch from the CUDA 12.8 wheel index (`pytorch-cu128`), which works on an RTX 3080. With no GPU the tool still runs, on the CPU, but slower. The first run downloads the CLIP and DINOv2 weights from Hugging Face. MegaLoc and LightGlue's DISK weights download from GitHub the first time they are used. `lightglue` is installed from GitHub, so git must be on your PATH.
+
+## Run it
+
+```
+uv run python -m rewalk <report.pdf> <photos_folder> [options]
+```
+
+| Flag | What it does |
+|---|---|
+| `--report-date YYYY-MM-DD` | Use this as the report date. Without it, the date comes from the PDF's creation date (then its modified date). If neither gives a date, the run stops with an error. |
+| `--embedder clip\|dinov2\|megaloc` | The model that picks each new photo's top 5 report photos. Default `dinov2`. |
+| `--picker first\|lightglue\|vlm` | How to choose from the top 5: take the first, check with LightGlue (DISK points), or ask the VLM. Default `first`. |
+| `--no-verdict` | Skip the verdict step. No API calls are made (the `vlm` picker still calls the API). |
+| `--out FOLDER` | Where to write the run. Default `runs/<date-time>`. |
+
+Example:
+
+```
+uv run python -m rewalk data/reports/meridian_2018/report.pdf data/test_set/set_1
+```
+
+Photos can be JPEG, PNG or HEIC. A photo needs a stored date (EXIF). Photos with no date, or dated before the report, are set aside and listed in the report.
+
+## What a run saves
+
+```
+runs/<date-time>/
+  inputs/report.pdf, inputs/photos/   copies of what you gave it
+  report_photos/                      the report photos, as JPEG
+  pages/                              the PDF pages that have photos, as PNG
+  photos/                             a small JPEG of every new photo
+  results.json                        everything the report shows
+  report.html                         open this one
+```
+
+`report.html` shows each replaced report photo (PDF page, old image, new image, verdict). Below that it lists set-aside photos, photos with no match, older photos beaten by a newer one, and report photos with no new photo. All paths in it are relative, so the folder can be moved.
+
+## Tests and notebook
+
+```
+uv run pytest -q
+```
+
+The tests use a fake model and a small generated PDF. They need no keys and no GPU.
+
+`notebooks/pipeline.ipynb` has each stage as separate cells, for trying things out. It holds a copy of the package code, so it may drift. To rebuild it from the package:
+
+```
+uv run python scripts/build_pipeline_notebook.py .
+```
+
+## "No match" cutoffs (provisional)
+
+A new photo whose best score is below the cutoff is "no match". These were eyeballed from one run on `set_1`. Test 1 sets the real ones.
+
+| Picker | Embedder | Cutoff |
+|---|---|---|
+| `first` | clip | 0.75 (cosine similarity) |
+| `first` | dinov2 | 0.41 |
+| `first` | megaloc | 0.30 |
+| `lightglue` | any | 30 matched points that survive RANSAC |
+
+The `vlm` picker has no cutoff; the VLM answers 0 when nothing fits. The code is in `rewalk/match.py`.
