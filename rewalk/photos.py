@@ -33,8 +33,14 @@ def read_photos(folder, report_day):
     for path in sorted(Path(folder).rglob("*")):
         if path.suffix.lower() not in SUFFIXES:
             continue
+        photo = {"name": path.relative_to(folder).as_posix(), "path": str(path), "date": None}
+        try:
+            Image.open(path).load()  # a corrupt or fake image (e.g. a macOS "._x.jpg") is set aside, not a crash
+        except Exception:
+            aside.append({**photo, "reason": "can't read"})
+            continue
         when = photo_date(path)
-        photo = {"name": path.relative_to(folder).as_posix(), "path": str(path), "date": when and when.isoformat()}
+        photo["date"] = when and when.isoformat()
         if when is None:
             aside.append({**photo, "reason": "needs a date"})
         elif when.date() < date.fromisoformat(str(report_day)):

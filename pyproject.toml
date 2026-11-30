@@ -14,10 +14,19 @@ dependencies = [
     "transformers",
     "lightglue @ git+https://github.com/cvg/LightGlue",
     "pillow-heif",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]
-dev = ["ipykernel", "nbformat", "nbclient", "pytest"]
+dev = [
+    "ipykernel",
+    "nbformat",
+    "nbclient",
+    "pytest",
+    "httpx>=0.29.0",
+]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }

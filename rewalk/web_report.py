@@ -11,8 +11,9 @@ img{max-width:100%;border:1px solid #ddd}.thumbs img{height:90px;margin:2px}
 
 
 def thumbs(rows, label):
-    cells = "".join(f'<figure style="display:inline-block;margin:4px"><img src="{e(r["image"])}" title="{e(r["name"])}" '
-                    f'style="height:90px"><figcaption>{e(label(r))}</figcaption></figure>' for r in rows)
+    def img(r):  # an unreadable photo has no image
+        return f'<img src="{e(r["image"])}" title="{e(r["name"])}" style="height:90px">' if r["image"] else ""
+    cells = "".join(f'<figure style="display:inline-block;margin:4px">{img(r)}<figcaption>{e(label(r))}</figcaption></figure>' for r in rows)
     return f'<div class="thumbs">{cells}</div>' if rows else "<p>None.</p>"
 
 

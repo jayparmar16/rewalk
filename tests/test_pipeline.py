@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -61,3 +62,25 @@ def test_report_without_photos_lists_new_photos_as_no_match(tmp_path):
     save_jpg(noise(1), tmp_path / "photos" / "x.jpg", "2026:11:14 12:00:00")
     res = run(tmp_path / "empty.pdf", tmp_path / "photos", tmp_path / "run", report_date="2018-03-14", embedder=fake, progress=lambda m: None)
     assert [m["name"] for m in res["no_match"]] == ["x.jpg"] and res["replaced"] == []
+
+
+def test_unreadable_photo_is_listed_in_the_report_and_failed_cli_run_leaves_no_folder(pdf_path, tmp_path):
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    (photos / "._x.jpg").write_bytes(b"not an image")
+    res = run(pdf_path, photos, tmp_path / "run", embedder=fake, progress=lambda m: None)
+    assert res["set_aside"][0]["reason"] == "can't read" and res["set_aside"][0]["image"] is None
+    assert "._x.jpg" in (tmp_path / "run" / "report.html").read_text(encoding="utf-8")
+    with pytest.raises(Exception):
+        run(tmp_path / "missing.pdf", photos, tmp_path / "newrun", embedder=fake, progress=lambda m: None)
+    assert not (tmp_path / "newrun").exists()
+
+
+def test_inputs_already_in_the_run_folder_are_not_copied_onto_themselves(pdf_path, tmp_path, monkeypatch):
+    monkeypatch.setitem(match.CUTOFF["first"], "fake", 0.9)
+    out = tmp_path / "run"
+    (out / "inputs" / "photos").mkdir(parents=True)
+    shutil.copy(pdf_path, out / "inputs" / "report.pdf")
+    save_jpg(noise(1), out / "inputs" / "photos" / "a.jpg", "2026:11:14 12:00:00")
+    res = run(out / "inputs" / "report.pdf", out / "inputs" / "photos", out, embedder=fake, progress=lambda m: None)
+    assert res["pdf"] == "report.pdf" and (out / "report.html").exists()

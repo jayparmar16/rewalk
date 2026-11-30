@@ -10,8 +10,22 @@ from PIL import Image
 from . import llm, match, pdf, photos, verdict, web_report
 
 
-def run(pdf_path, photos_dir, out_dir=None, *, report_date=None, embedder="dinov2", picker="first",
-        ask=None, progress=print, verdicts=True):
+def run(pdf_path, photos_dir, out_dir=None, **kw):
+    """Run everything; if this call made out_dir and the run fails, the folder is removed again (so no empty runs/ folders).
+    Arguments: see _run.
+    """
+    out = Path(out_dir or Path("runs") / datetime.now().strftime("%Y-%m-%d_%H%M%S"))
+    made = not out.exists()
+    try:
+        return _run(pdf_path, photos_dir, out, **kw)
+    except BaseException:
+        if made:
+            shutil.rmtree(out, ignore_errors=True)
+        raise
+
+
+def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="dinov2", picker="first",
+         ask=None, progress=print, verdicts=True):
     """Run everything; writes out_dir/results.json and out_dir/report.html and returns the results dict.
 
     embedder: "clip", "dinov2", "megaloc", or a function(list of PIL images) -> unit vectors (for tests).
@@ -19,7 +33,6 @@ def run(pdf_path, photos_dir, out_dir=None, *, report_date=None, embedder="dinov
     progress: called with a short text message at each step.
     """
     pdf_path, photos_dir = Path(pdf_path), Path(photos_dir)
-    out = Path(out_dir or Path("runs") / datetime.now().strftime("%Y-%m-%d_%H%M%S"))
     out.mkdir(parents=True, exist_ok=True)
     ask = ask or llm.ask_json
     embed = match.EMBEDDERS[embedder] if isinstance(embedder, str) else embedder
@@ -27,16 +40,21 @@ def run(pdf_path, photos_dir, out_dir=None, *, report_date=None, embedder="dinov
 
     progress("Reading the report")
     (out / "inputs").mkdir(exist_ok=True)
-    shutil.copy(pdf_path, out / "inputs" / "report.pdf")
+    if pdf_path.resolve() != (out / "inputs" / "report.pdf").resolve():  # the web app saves uploads straight there
+        shutil.copy(pdf_path, out / "inputs" / "report.pdf")
     report = pdf.read_report(pdf_path, out, report_date)
     progress(f"Report dated {report['date']}: {len(report['photos'])} photos on {report['n_pages']} pages")
 
     progress("Reading the new photos")
     usable, aside = photos.read_photos(photos_dir, report["date"])
-    shutil.copytree(photos_dir, out / "inputs" / "photos", dirs_exist_ok=True)
+    if photos_dir.resolve() != (out / "inputs" / "photos").resolve():
+        shutil.copytree(photos_dir, out / "inputs" / "photos", dirs_exist_ok=True)
     (out / "photos").mkdir(exist_ok=True)
     images = {}
     for i, p in enumerate(usable + aside):  # a small JPEG of each, for the web report (browsers can't show HEIC)
+        if p.get("reason") == "can't read":
+            p["image"] = None  # nothing to show
+            continue
         images[p["name"]] = im = photos.load_image(p["path"])
         p["image"] = f"photos/{i:04d}.jpg"
         small = im.copy()
