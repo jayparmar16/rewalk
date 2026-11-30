@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from openai import OpenAI
 
 MAX_SIDE = 1024  # images are shrunk to this long side before sending
+MAX_RETRIES = 5  # the OpenAI client's own retries; scripts/test2.py sets 0 so that it can count every call
 
 
 def load_env(path=None):
@@ -42,7 +43,7 @@ def ask_json(prompt, images, schema):
         load_env()
         url = urlsplit(os.environ["AZURE_OPENAI_CHAT_ENDPOINT"])  # keep https://<resource>.<domain> only
         _client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/",
-                         api_key=os.environ["AZURE_OPENAI_CHAT_API_KEY"], max_retries=5)
+                         api_key=os.environ["AZURE_OPENAI_CHAT_API_KEY"], max_retries=MAX_RETRIES)
     content = [{"type": "text", "text": prompt}]
     content += [{"type": "image_url", "image_url": {"url": data_url(im)}} for im in images]
     start = time.time()
