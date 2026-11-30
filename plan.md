@@ -386,6 +386,22 @@ Test 2 asks how well the whole tool works. Run it with **Luna first** (gpt-5.6-l
 5. **Cost and time per item,** compared with about $10,000 for a new assessment. Luna's tokens and seconds are already recorded per call.
 6. Score matching with the Test 1 method, and write the results in a new "Milestone 4: done" section here.
 
+### Test 2 rules (fixed before running, 2026-11-30)
+
+These settle what the list above leaves open. They are not changed after the results are in.
+
+- **Model:** Luna (`AZURE_OPENAI_CHAT_DEPLOYMENT`) for this run. Claude Sonnet 5.5 and Qwen are run later with the same rules, once their deployment names are known.
+- **Photos:** all 9 sets: `set_1`-`set_3` of aligned, mild and hard. That's 234 real photos and 12 decoys. Each set is one pipeline run, because each set has one photo of every report photo.
+- **Runs:** the whole tool (`pipeline.run`, MegaLoc, the first choice, the Test 1 cutoff, verdicts on, dates as the pipeline reads them) runs **3 times** on every set. Same prompt, default model settings.
+- **Matching score:** as in Test 1, on `set_2` and `set_3` only, because `set_1` set the cutoff.
+- **Verdict score** (the main number): on real photos whose match is right, a verdict is right when it equals `expected_verdict`. `cant_tell` counts as wrong. Report **accuracy** and **balanced accuracy** (the mean of the recall for same, worse and repaired), by level and by edit type, for each run and as a mean over the 3 runs.
+- **Baseline:** always answering "same", scored on the same photos. That gives the same accuracy as the share of "same" photos, and a balanced accuracy of 33.3%.
+- **End-to-end score:** for every photo in all 9 sets, the tool is right when a real photo gets the right match and the right verdict, or when a decoy gets "no match" or `same_item` "no" or "unsure".
+- **Consistency:** the share of real photos with a right match whose 3 verdicts are all the same. Also the accuracy of the majority verdict (a 3-way split counts as wrong).
+- **Wrong-photo check:** every real photo in `set_2` and `set_3` of all levels (156) is given, on purpose, the report photo MegaLoc ranks highest **outside** its right group (the most similar wrong photo). This happens once, through `verdict.get_verdict` with that report photo's page text. The model **noticed** if `same_item` is "no" or "unsure", or the verdict is `cant_tell`. Report the noticed rate, by level. Decoys that pass matching are reported the same way.
+- **Cost and time:** tokens in and out, and seconds per verdict call, from the recorded usage. Report the mean per item and per full report (26 items). Turn tokens into dollars with Luna's list price per million tokens, written in the results as a constant. If the price isn't known, report tokens and leave dollars blank. Compare with about $10,000 for a new assessment.
+- **No pass rule.** Test 2 measures; it doesn't pick anything.
+
 ### Test 1 rules (fixed before running, 2026-11-30)
 
 These settle what the list above leaves open. They are not changed after the results are in.
