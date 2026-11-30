@@ -44,7 +44,26 @@ Example:
 uv run python -m rewalk data/reports/meridian_2018/report.pdf data/test_set/set_1
 ```
 
-Photos can be JPEG, PNG or HEIC. A photo needs a stored date (EXIF). Photos with no date, or dated before the report, are set aside and listed in the report.
+Photos can be JPEG, PNG or HEIC. A photo needs a stored date (EXIF). Photos with no date, or dated before the report, are set aside and listed in the report. So is a file that can't be opened as an image (for example a macOS `._x.jpg`, or a cut-off file): its reason is "can't read", and the report lists it with no picture.
+
+A run that fails on the command line leaves no folder behind.
+
+## Web app
+
+```
+uv run python -m rewalk.app [--port 8000]
+```
+
+Then open http://127.0.0.1:8000. The app listens on localhost only, for one user, with no login. It refuses a POST that comes from another web site.
+
+The home page has a form and a list of runs:
+
+- Choose the report PDF and a photo folder (or some photo files), then the embedder, the picker, and whether to get verdicts. The report date is optional, as on the command line. Photo files that aren't JPEG, PNG or HEIC (such as `.DS_Store`) are skipped. Folder names are dropped and file names are cleaned; two files with the same name get `_2`, `_3`.
+- The run starts in the background and the page shows its progress, one line per step. Runs go one at a time: a second upload waits in the queue ("queued").
+- The list shows every run in `runs/`, newest first, with its state (queued, running, done, failed), its counts and a link to `report.html`. Runs made on the command line are listed too. The list is read from disk, so it survives a restart.
+- A failed run shows its error. If the app stops while a run is queued or running, that run shows as failed ("interrupted: the app stopped") the next time the app starts.
+
+Each web run also saves `status.json` in its folder: the state, the options, the progress lines, the error if any, and the times. It holds no keys. The API is `POST /api/runs`, `GET /api/runs` and `GET /api/runs/<id>`; the run folders are served at `/runs/<id>/`. The page is `rewalk/static/index.html`.
 
 ## What a run saves
 
@@ -55,6 +74,7 @@ runs/<date-time>/
   pages/                              the PDF pages that have photos, as PNG
   photos/                             a small JPEG of every new photo
   results.json                        everything the report shows
+  status.json                         state and progress (web app runs only)
   report.html                         open this one
 ```
 

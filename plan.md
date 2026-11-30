@@ -285,7 +285,7 @@ This section records what was decided after the plan above was written. Where it
 - **Machine:** the work moves to the user's PC (RTX 3080 10 GB, 32 GB RAM, 200+ GB free). Use Python 3.12 or 3.13 with uv (`pyproject.toml`), because PyTorch has no 3.15 wheels.
 - **Milestones:**
   1. The package and notebook. **Done 2026-11-29.**
-  2. The FastAPI app.
+  2. The FastAPI app. **Done 2026-11-30.**
   3. Test 1, its harness and its run.
   4. Test 2, its harness and its run.
 - **Agents:** Claude plans. Two Sonnet 5.5 subagents at high effort do the work: a developer, who writes simple code and small pytest tests with a fake model, and a verifier, who runs the tests and a real run, checks the code against these requirements, and updates `README.md` and `plan.md`. Azure calls are allowed.
@@ -305,11 +305,28 @@ The package, the CLI, the notebook and the tests are built and checked. `uv run 
 - **Near-duplicate report photos.** The reader finds 453 images on the Meridian PDF, not 51. It merges only byte-identical images, so the PDF's recompressed copies of the same picture stay as separate report photos with different `source_sha256`. Test 1 scoring must credit a match to any report photo that is the same picture as the answer key's. The developer used a 32x24 grayscale correlation above 0.95 (plus a `source_sha256` match against `data/old_photos/meridian_2018/`).
 - **Report-reader facts for the other PDFs:** the PDF metadata date is wrong on `mpd4d_2014` and `mpd5d_2014`, so use `--report-date` for those. `mpd5d_2021` is scanned and gives 0 photos; with 0 report photos every usable new photo goes to "no match".
 - **Report date:** a PDF date like `D:00000000` counts as no date. The error with no date and no override is a one-line message from the CLI.
-- **Known gaps (small):** a corrupt or non-image file with a photo extension (such as a macOS `._x.jpg`) crashes the run; it should be set aside. A failed run leaves an empty `runs/<date-time>/` folder. The report shows the LightGlue score as a point count, not a similarity.
+- **Known gaps (small), fixed in milestone 2:** a corrupt or non-image file with a photo extension (such as a macOS `._x.jpg`) crashed the run, and a failed run left an empty `runs/<date-time>/` folder. Still open: the report shows the LightGlue score as a point count, not a similarity.
 
-### Next steps: milestone 2, the FastAPI app
+### Milestone 2: done (2026-11-30)
 
-1. A local FastAPI app with one plain HTML/JS page: upload a PCA PDF and a photo folder (JPEG, PNG or HEIC), run `rewalk.pipeline.run` in the background (it already takes a `progress` callback), show progress, and list past runs from `runs/` on the home page.
-2. Serve each run's `report.html` and its relative images from `runs/<date-time>/`.
-3. Fix the two small gaps above (bad image files, empty run folders on error).
-4. Then milestone 3: the Test 1 harness and run.
+The FastAPI app is built and checked. `uv run pytest -q` passes (26 tests).
+
+- **Code:** `rewalk/app.py` (the app, `python -m rewalk.app [--port N]`), `rewalk/static/index.html` (the one page, plain JS, all server text goes in with `textContent`), `tests/test_app.py`. New deps: `fastapi`, `uvicorn`, `python-multipart`, and `httpx` (dev).
+- **How it works:** `POST /api/runs` saves the PDF and photos to `runs/<date-time>/inputs/`, writes `status.json` and queues the run on a one-worker thread pool, so runs go one at a time. `GET /api/runs` lists every folder in `runs/` (CLI runs too, from `results.json`); `GET /api/runs/<id>` has the full progress. `/runs/<id>/...` serves each run folder. It binds to 127.0.0.1 only, with no login.
+- **On startup,** a run whose `status.json` says queued or running is rewritten as failed ("interrupted: the app stopped"). A `status.json` cut off by a kill mid-write is skipped, and the run drops out of the list.
+- **Trust boundary:** the photo names are reduced to a base name, odd characters become `_`, Windows device names (`CON`, `NUL.tar.jpg`, `COM1`...) get a `_` prefix, duplicates get `_2`. Only `.jpg .jpeg .png .heic .heif` are kept. The PDF is always saved as `report.pdf`. Run ids are never turned into paths. A POST or GET with a foreign `Origin` header is refused (403). The verifier found that traversal names and `/runs/..%2F.env` fail, and that no key or absolute path is in `status.json`, `results.json` or `report.html`.
+- **Fixed by the verifier:** the `con .jpg` and `nul.tar.jpg` device names, a `status.json` cut off by a kill stopping the app from starting, no-photo uploads getting a 422 instead of the clear message, cross-site POSTs, and "Uploading..." text in the page.
+- **Real run through the app** (the PDF + `set_1`, dinov2, `first`, verdicts on, the upload sent as the page sends it): 26 verdict calls, 81 seconds, `report.html` and all 505 images served. Matching was 25 of 26 right (`b4a5ba39`, a worse edit, fell below the dinov2 cutoff) and one decoy (`2747ab96`) got through as `cant_tell`; the other decoy was "no match". Verdicts: **17 of 25** right, against 18 of 25 in milestone 1. Worse 7 of 7, same 8 of 9, repaired 2 of 9 (7 called "same"). The one-call difference is run-to-run noise. The subtle repaired edits are still where it fails.
+- **Edge runs:** a folder with a corrupt `._x.jpg`, a cut-off `cut.jpg`, a `.DS_Store`, a PNG with no date and nested duplicate names went through: the two bad files are set aside as "can't read", the PNG as "needs a date", `.DS_Store` is skipped, duplicates are `name_2`. A PDF with no date and no report date shows as failed with its message.
+- **Known limits (not fixed):** no upload size limit; Starlette refuses more than 1000 files in one upload (400); the leading dot of `._x.jpg` is dropped, so it shows as `_x.jpg`; `Host` is not checked, so DNS rebinding is possible in principle; the page shows progress only for a run started in that tab (after a reload, the list shows the last line); a `status.json` rewrite is not atomic.
+
+### Next steps: milestone 3, Test 1 (the harness and the run)
+
+Build the harness in the package (or `scripts/`), then run it. What Test 1 needs, from the decisions above:
+
+1. **Models:** CLIP ViT-L/14 (baseline), DINOv2 ViT-B/14 and MegaLoc, each as the top-5 retriever; then the final pick three ways: the first choice, LightGlue (DISK), and the VLM (Luna).
+2. **No-match cutoff:** set it on `set_1` plus about 20 unedited photos of other schools, for each model. The provisional numbers in `README.md` get replaced.
+3. **Scoring:** on `set_2` and `set_3`, plus the v3 `mild` and `hard` sets. Report right-match rates by level (aligned, mild, hard) and by edit type, top 1 and top 5.
+4. **Near-duplicates:** the reader keeps recompressed copies as separate report photos, so credit a match to any report photo that is the same picture as the answer key's (32x24 grayscale correlation above 0.95, or the same `source_sha256`; the `also_matches` column too). Decoys should end as "no match".
+5. **Pass rule:** a free option (first choice or LightGlue) passes if it is at least 90% right and no more than 5 points behind the VLM, on the scored photos. Fix these numbers before running.
+6. Then milestone 4: Test 2, with Luna first.
