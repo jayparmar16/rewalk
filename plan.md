@@ -287,7 +287,7 @@ This section records what was decided after the plan above was written. Where it
   1. The package and notebook. **Done 2026-11-29.**
   2. The FastAPI app. **Done 2026-11-30.**
   3. Test 1, its harness and its run. **Done 2026-11-30.**
-  4. Test 2, its harness and its run.
+  4. Test 2, its harness and its run. **Done 2026-11-30**, with Luna only; Claude Sonnet 5.5 and Qwen are still to run.
 - **Agents:** Claude plans. Two Sonnet 5.5 subagents at high effort do the work: a developer, who writes simple code and small pytest tests with a fake model, and a verifier, who runs the tests and a real run, checks the code against these requirements, and updates `README.md` and `plan.md`. Azure calls are allowed.
 - **Docs:** only `README.md` and `plan.md`.
 - **Git:** a baseline commit on `master`; development happens on a `platform` branch. Nothing is pushed anywhere, because the report photos stay private.
@@ -375,16 +375,64 @@ Test 1 is built, run and checked. `uv run pytest -q` passes (35 tests). The harn
 - **Small code change checked:** `lightglue_inliers` catches `cv2.error` from `findFundamentalMat` and counts the pair as 0 inliers. This is fine (a degenerate match set has no model, so no inliers, the same as the `len(m) < 8` case) and it changed no Test 1 number.
 - **Still open (small):** `notebooks/pipeline.ipynb` and `scripts/build_pipeline_notebook.py` still use `dinov2` in their examples and hold older code; rebuild the notebook if you use it. `tests/test_test1.py` covers the scoring functions, not the whole script.
 
-### Next steps: milestone 4, Test 2 (the harness and the run)
+### Milestone 4: done (2026-11-30)
 
-Test 2 asks how well the whole tool works. Run it with **Luna first** (gpt-6-luna; Global short-context price per 1M tokens: $0.10 in, $0.50 out; limits 10M tokens and 10,000 requests per minute), then try Claude Sonnet 5.5 and Qwen if time allows. The matcher is fixed by Test 1: MegaLoc, the first choice, cutoff 0.1889. As the plan says:
+Test 2 is built, run and checked. `uv run pytest -q` passes (41 tests). The harness is `scripts/test2.py` (its scoring functions and call budget are tested in `tests/test_test2.py`); results are in `results/test2/` (`summary.md`, `per_photo.csv`, `wrong_photo.csv`). Everything slow is cached in `runs/test2/` (gitignored), so a re-run reads the caches, makes no API call, takes about 4 seconds and writes identical files. The rules in "Test 2 rules" below were followed unchanged.
 
-1. **Runs:** every model runs the pipeline **3 times** on the same photos.
-2. **Verdicts:** score each verdict (same, worse, repaired, cant_tell) against the answer key, and against the baseline of always saying "same" (the report's text can't know about our edits). Report by level (aligned, mild, hard) and by edit type. The quick `set_1` runs showed that subtle repaired edits are the weak spot (about 3 of 9 right).
-3. **Consistency:** how often each photo gets the same answer on the 3 runs.
-4. **Wrong-photo check:** give a wrong report photo on purpose and see whether `same_item` says "no" (decoys and swapped pairs).
-5. **Cost and time per item,** compared with about $10,000 for a new assessment. Luna's tokens and seconds are already recorded per call.
-6. Score matching with the Test 1 method, and write the results in a new "Milestone 4: done" section here.
+**Model: gpt-6-luna** (Global, short context: $0.10 in and $0.50 out per 1M tokens). Test 1's VLM picker ran on gpt-5.6-luna, so the two tests used different Luna versions. Matcher: MegaLoc, first choice, cutoff 0.1889 (Test 1). 246 photos (234 real, 12 decoys) in 9 sets, 3 runs each, 849 API calls in all (693 verdicts and 156 wrong-photo calls), 0 failed, 0 retries, under the cap of 950. All calls were made on one day (about 8 minutes, 8 at a time).
+
+**Matching** (set_2 and set_3): 159 of 162 right (aligned 54/54, mild 53/54, hard 52/54); all 6 decoys rejected (all 12 over the 9 sets). The 3 misses are the same roof photos as in Test 1 (`B3011-02`, below the cutoff, so "no match"). No photo was set aside by the date check.
+
+**Verdicts** (231 real photos with a right match; mean of 3 runs, with the lowest and highest run in brackets; "always same" is the baseline)
+
+| level | photos | always same | accuracy | balanced accuracy |
+|---|---|---|---|---|
+| aligned | 78 | 33.3% | 82.5% (80.8 to 83.3) | 82.5% |
+| mild | 77 | 33.8% | 80.1% (79.2 to 80.5) | 80.2% |
+| hard | 76 | 34.2% | 75.4% (72.4 to 81.6) | 75.4% |
+| **all** | 231 | 33.8% | **79.4%** (77.5 to 81.8) | **79.4%** |
+
+| edit | aligned | mild | hard | all |
+|---|---|---|---|---|
+| same | 94.9% | 91.0% | 78.2% | 88.0% |
+| worse | 96.2% | 90.7% | 93.3% | 93.4% |
+| repaired | 56.4% | 59.0% | 54.7% | 56.7% |
+
+Repaired is mostly called "same" (pooled over the 3 runs: 32 of 78 aligned, 32 of 78 mild, 33 of 75 hard). `cant_tell` was never used on a matched photo and no call failed. End to end (all 246 photos, decoys included): 79.4% (aligned 83.3, mild 80.1, hard 74.8).
+
+**Consistency:** all 3 runs give the same verdict on 88.3% of the photos (aligned 93.6, mild 85.7, hard 85.5); the majority verdict is right on 79.7% (one 3-way split, on a hard photo). 27 of 231 photos changed verdict between runs, and no two answers are identical (the reasons and the token and second records all differ), so the 3 runs are 3 real sets of calls.
+
+**Wrong-photo check** (156 real photos in set_2 and set_3, each given the most similar wrong report photo; the rule's number): **noticed on 54 of 156 (34.6%)** (aligned 34.6, mild 30.8, hard 38.5); `same_item` was yes 103, no 43, unsure 10. By edit: same 25.5%, worse 44.4%, repaired 33.3%. The number is low mostly because the "wrong" photo is often not wrong. The verifier looked at all 156 pairs (new photo, the given photo, the right photo):
+- Luna said "yes" on 103. Of those, 1 is truly a different element (a side door given for the main arched door `B2031-01`), 88 are the same element or wall, or overlapping content, from another angle (the same playground, the same turret window, the same entrance from the side, and so on, so "yes" is defensible), and 14 are unclear (a different roof, ramp or slab of the same building, and the cracked ramp `G2031-02` against another cracked-paving photo).
+- Luna said "no" or "unsure" on 53, and "yes" with `cant_tell` on 1. Of these 54: 35 truly different, 7 the same element, 12 unclear.
+- **Secondary reading (not the rule's number):** on the 36 truly different pairs Luna noticed 35 (97.2%). Counting the 26 unclear pairs as different too, it noticed 47 of 62 (75.8%). On the 94 same-element pairs it noticed only 7 (7.4%). Only about a quarter of the 156 "wrong" photos are truly different, so this check mostly shows that Luna can tell two views of one thing from two different things. One person judged the classes by eye, so the split is approximate. The rule's number stays 34.6%.
+
+**Cost and time** (the recorded usage of the call that gave each answer): per verdict call 1,345 tokens in, 168 out, $0.00022 and 4.3 s. A full report of 26 items is about 35,000 in and 4,400 out, **$0.0057 and about 111 s** one call after another, which is 1 part in about 1.8 million of the roughly $10,000 a new assessment costs. Matching is local and costs nothing per photo (matching the 9 sets took 145 s). The whole test cost $0.196 (1,141,372 tokens in, 164,494 out): the verdict runs $0.152 and the wrong-photo check $0.045.
+
+**The 35 photos wrong in all 3 runs** (of 231; the verifier looked at each old and new pair):
+- **18 visible but missed.** 6 are on `G2041-03` (3 worse: the fence is collapsed; 3 repaired: a new chain-link gate). That picture is also filed under `B2011-02`, and the matcher picks the report photo on that page, whose text says "Exterior Brick Wall - New Addition, Good". Luna answers about the brick wall ("same brick addition, no change") and ignores the fence and gate. This comes from the page text the pipeline sends, not from what Luna sees. The other 12: `G2041-04` worse (a bent fence, 1), `G2022-01` repaired (fresh asphalt and lines, 2), and moderate refinishing or cleaning on `B2031-01` (3) and `B2031-02` (3) (doors) and `B2021-02` (3) (windows).
+- **13 too subtle to see.** All repaired: `B2011-02` (3), `B2011-03` (2), `B2021-01` (3), `B2022-01` (3), `G2031-01` (1), `G2041-02` (1). This agrees with the earlier note that `B2021-01`, `G2041-02` and `G2031-01` are subtle.
+- **4 wrong the other way,** where the AI edit changed the scene: `G2031-01` aligned "same" called worse (the pavers look more worn), `B2032-01` and `B3011-02` hard "same" called repaired and worse, and `B3011-01` aligned repaired called worse or same.
+- **The hard level and the camera move:** hard "same" is 78.2% against 94.9% aligned. In the 9 hard "same" photos that were ever called worse or repaired, Luna's reasons name real differences that the AI re-shoot made: a door sign removed, a window with a different pane layout, a straighter fence, more staining on pavers, more cracks. So part of the drop at the hard level is the AI move adding visible changes, not model error.
+
+**Checks by the verifier** (0 API calls): (1) The harness gives `verdict.get_verdict` the same input as the pipeline. For two sets, the prompt text and the downscaled old and new images matched call for call against a real `pipeline.run` (the old image is the saved report photo file, the new image comes from `photos.load_image`, and the text is the page text joined and cut at 4000 characters; the longest text is 1,178, so the cap never bites; `llm.data_url` does the downscaling in both). (2) The 3 runs are cached under `run_<k>/<set>/verdicts.json`, so each run has its own calls. (3) An independent script recomputed every number above from `per_photo.csv`, `wrong_photo.csv` and the two answer keys (it also re-derived "right match" from file hashes and thumbnails) and matched the harness exactly. (4) `llm.MAX_RETRIES` defaults to 5, as before; only `scripts/test2.py` sets it to 0, so that it can count each call. No bug was found and no number changed.
+
+**Caveats**
+- The new photos are AI-edited copies of 26 report photos (and AI re-shoots at 15 and 30 degrees), so the 231 scored photos are really 26 scenes, and they may be easier than field photos. The verdict test also depends on how visible each AI edit is.
+- Repaired edits are often subtle (13 of the 35 photos wrong in all runs are too subtle to see), so 56.7% on repaired is partly a limit of the test photos, not only of the model.
+- The 3 runs share one matching run (it is deterministic) and all ran on one day, so the run-to-run spread is for one model version.
+- A report photo filed under two items (`G2041-03` and `B2011-02`) can carry only one page's text, and the verdict follows that text.
+- Test 1 and Test 2 used different Luna versions (gpt-5.6-luna and gpt-6-luna).
+- The wrong-photo number follows the rule; its secondary reading rests on one person's classes.
+
+### Next steps
+
+What is left from the plan:
+
+1. **Other models,** with the same Test 2 rules: Claude Sonnet 5.5 and Qwen (both on the same Azure resource as the image model). The deployment names are needed from the user, and the "sol" models need other credentials. Point `AZURE_OPENAI_CHAT_*` at the new deployment, give it its own cache folder (`scripts/test2.py` caches under `runs/test2/luna/`) and update the price constants.
+2. **Check the report reader by hand** on the other PCAs already downloaded (`mpd4d_2014` and `mpd5d_2014` need `--report-date`; `mpd5d_2021` is scanned). Today's reader handles two layouts.
+3. **Update the proposal** (scope, data, the known-changes row and the matching row; see "Proposal changes" above) and get the professor's OK.
+4. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
 ### Test 2 rules (fixed before running, 2026-11-30)
 

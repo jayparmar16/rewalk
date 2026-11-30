@@ -121,3 +121,19 @@ uv run python scripts/test1.py
 - It writes to `results/test1/`: `summary.md` (all the tables), `per_photo.csv` (one row per scored photo), `calibration.csv`, and `negatives.txt` (the 20 other-building photos used as "no match" examples). The files hold names and ids only, no images.
 - Everything slow is cached in `runs/test1_cache/` (the report photos, the embeddings, the LightGlue counts and the 162 VLM answers; gitignored). A second run reads the caches, makes no API calls, takes a few seconds and writes the same files. Delete a cache file to redo that part.
 - The scoring functions are tested in `tests/test_test1.py` (`uv run pytest -q`).
+
+## Test 2
+
+Test 2 asks how well the whole tool works: matching, verdicts, whether the 3 runs agree, whether the model notices a wrong photo, and cost and time. The rules were fixed in `plan.md` before the run ("Test 2 rules"), and the result is there too ("Milestone 4"). Short version, for gpt-6-luna: the right verdict on 79.4% of the photos (aligned 82.5, mild 80.1, hard 75.4) against 33.8% for always answering "same"; repaired edits are the weak spot (56.7%, mostly called "same"); all 3 runs agree on 88.3%; the wrong photo is noticed 34.6% of the time (see the notes in `plan.md`); a full report of 26 items costs about $0.006 and 111 s.
+
+```
+uv run python scripts/test2.py
+```
+
+- It runs the whole tool (MegaLoc, first choice, verdicts) 3 times on all 9 sets of the test photos, then gives each real photo in `set_2` and `set_3` the most similar wrong report photo once.
+- It needs `data/` and the Azure keys in `.env` for the first run (`AZURE_OPENAI_CHAT_*`; the model is the deployment name).
+- **Call cap:** `CAP = 950` in the script is a hard limit on API calls, counting every retry (one test uses 849). It stops when the cap is reached and keeps what it has. Each failed call is retried twice (`MAX_RETRIES = 2`); the OpenAI client's own retries are turned off so that every call is counted. The count is saved in `runs/test2/luna/meta.json` after each call.
+- **Price constants:** `PRICE_IN = 0.10` and `PRICE_OUT = 0.50` dollars per 1M tokens (gpt-6-luna, Global, short context), and `NEW_ASSESSMENT = 10_000` dollars. Change them when you test another model.
+- **Cache:** matching is saved in `runs/test2/match/` (one run per set) and every answer in `runs/test2/luna/` (`run_<k>/<set>/verdicts.json`, `wrong_photo.json`); both are gitignored. A second run makes only the calls that are missing.
+- **Re-run for free:** with the caches in place, run the same command. It makes no API call, takes a few seconds and rewrites `results/test2/` (`summary.md`, `per_photo.csv`, `wrong_photo.csv`) with identical files. To be sure nothing can call out, set invalid `AZURE_OPENAI_CHAT_*` values in the environment first (the script doesn't override values that are already set), then check that `calls` in `runs/test2/luna/meta.json` hasn't changed. Delete a cache file to redo that part.
+- The scoring functions and the call budget are tested in `tests/test_test2.py` (`uv run pytest -q`).
