@@ -279,7 +279,7 @@ This section records what was decided after the plan above was written. Where it
 - **Photo date:** stored date only. Photos with no date, or older than the report, are set aside.
 - **Matching:** run locally. Embedding retrieval (CLIP ViT-L/14 baseline, DINOv2 ViT-B/14, MegaLoc), then the top 5 are re-checked by LightGlue (DISK) or the VLM. DINOv2 was the default until Test 1 decided; Test 1 chose MegaLoc with the first-choice picker (see Milestone 3). The newest photo per report photo wins.
 - **Verdict:** `{same_item: yes/no/unsure, verdict: same/worse/repaired/cant_tell, reason: one line}`.
-- **Models:** use **gpt-5.6-luna** for everything first (verdicts and the Test 1 VLM). Its endpoint and key are separate from the image model's (`AZURE_OPENAI_CHAT_*` in `.env`). Once everything works with Luna, try others: Claude Sonnet 5.5 and Qwen are both on the same Azure resource as the image model. The "sol" models need a different set of credentials; ask the user when they're needed.
+- **Models:** use **Luna** for everything first (gpt-5.6-luna until Nov 30, then **gpt-6-luna**) (verdicts and the Test 1 VLM). Its endpoint and key are separate from the image model's (`AZURE_OPENAI_CHAT_*` in `.env`). Once everything works with Luna, try others: Claude Sonnet 5.5 and Qwen are both on the same Azure resource as the image model. The "sol" models need a different set of credentials; ask the user when they're needed.
 - **Test 1:** set the no-match cutoff on `set_1` plus about 20 unedited photos of other schools, and score on `set_2` and `set_3`, plus v3 once it exists. The pass rule stays: at least 90% right, and no more than 5 points behind the VLM.
 - **Test 2:** as in the plan, with Luna first.
 - **Machine:** the work moves to the user's PC (RTX 3080 10 GB, 32 GB RAM, 200+ GB free). Use Python 3.12 or 3.13 with uv (`pyproject.toml`), because PyTorch has no 3.15 wheels.
@@ -377,7 +377,7 @@ Test 1 is built, run and checked. `uv run pytest -q` passes (35 tests). The harn
 
 ### Next steps: milestone 4, Test 2 (the harness and the run)
 
-Test 2 asks how well the whole tool works. Run it with **Luna first** (gpt-5.6-luna), then try Claude Sonnet 5.5 and Qwen if time allows. The matcher is fixed by Test 1: MegaLoc, the first choice, cutoff 0.1889. As the plan says:
+Test 2 asks how well the whole tool works. Run it with **Luna first** (gpt-6-luna; Global short-context price per 1M tokens: $0.10 in, $0.50 out; limits 10M tokens and 10,000 requests per minute), then try Claude Sonnet 5.5 and Qwen if time allows. The matcher is fixed by Test 1: MegaLoc, the first choice, cutoff 0.1889. As the plan says:
 
 1. **Runs:** every model runs the pipeline **3 times** on the same photos.
 2. **Verdicts:** score each verdict (same, worse, repaired, cant_tell) against the answer key, and against the baseline of always saying "same" (the report's text can't know about our edits). Report by level (aligned, mild, hard) and by edit type. The quick `set_1` runs showed that subtle repaired edits are the weak spot (about 3 of 9 right).
