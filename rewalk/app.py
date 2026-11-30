@@ -1,6 +1,7 @@
 """The local web app: python -m rewalk.app  (http://127.0.0.1:8000). One user, no login."""
 import argparse
 import json
+import os
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,12 @@ from . import pipeline
 
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+# ponytail: one fixed ceiling for a whole upload (PDF + photos). FastAPI refuses a bigger body with 413, by Content-Length
+# and again while reading, so a lying or missing Content-Length can't get past it. Raise it if one run ever needs more.
+MAX_UPLOAD_BYTES = 4 * 1024**3
+# ponytail: Starlette's default is 1000 files; a site walk can have more. 5000 photos is plenty for one report.
+MAX_PHOTOS = 5000
+HOSTS = ("127.0.0.1", "localhost")
 now = lambda: datetime.now().isoformat(timespec="seconds")  # noqa: E731
 
 
@@ -35,21 +42,40 @@ def safe_name(filename, taken):
     return name
 
 
+def is_photo(filename):
+    """A photo by its extension. macOS "._x.jpg" files are AppleDouble metadata, never photos, so they are skipped like .DS_Store."""
+    name = re.split(r"[\\/]", filename or "")[-1]
+    return not name.startswith("._") and Path(name).suffix.lower() in PHOTO_SUFFIXES
+
+
+def write_json(path, data):
+    """Write to a temp file in the same folder, then swap it in, so a reader never sees half a file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def save_upload(upload, dest):
     with open(dest, "wb") as f:
         shutil.copyfileobj(upload.file, f)
 
 
-def make_app(runs=Path("runs")):
+def make_app(runs=Path("runs"), port=None):
+    """`port` is the one the app was started on; with no port, the bare host names are accepted."""
     runs = Path(runs)
     runs.mkdir(exist_ok=True)
     live = {}  # run id -> status dict of runs started by this process (the file has the rest)
     # ponytail: one worker because there is one GPU, so runs queue. Add workers (or a real job queue) only with more GPUs.
     pool = ThreadPoolExecutor(max_workers=1)
-    app = FastAPI(title="Re-Walk")
+    app = FastAPI(title="Re-Walk", max_body_size=MAX_UPLOAD_BYTES, form_limits={"max_files": MAX_PHOTOS + 1, "max_fields": MAX_PHOTOS + 20})
+    app.state.pool = pool  # so tests can shut it down
+    hosts = {f"{h}:{port}" if port else h for h in HOSTS}
 
     @app.middleware("http")
     async def same_origin_only(request: Request, call_next):
+        # DNS rebinding: a web page can point its own name at 127.0.0.1 and then talk to this app; its Host is that name.
+        if request.headers.get("host") not in hosts:
+            return JSONResponse({"detail": "Unknown Host."}, status_code=403)
         # A web page you visit could post to localhost; browsers send Origin on such posts, so refuse one that isn't this app's own.
         origin = request.headers.get("origin")
         if origin and urlsplit(origin).netloc != request.headers.get("host"):
@@ -57,7 +83,7 @@ def make_app(runs=Path("runs")):
         return await call_next(request)
 
     def save(rid):
-        (runs / rid / "status.json").write_text(json.dumps(live[rid], indent=1), encoding="utf-8")
+        write_json(runs / rid / "status.json", live[rid])
 
     def counts(d):
         try:
@@ -68,12 +94,12 @@ def make_app(runs=Path("runs")):
 
     def info(d):
         """What the home page shows about a run folder. Runs without status.json (made by the CLI) are shown from results.json."""
-        try:
-            st = json.loads((d / "status.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            st = None
-        if d.name in live:
-            st = live[d.name]
+        st = live.get(d.name)  # not read from disk: the worker may be swapping the file in right now
+        if st is None:
+            try:
+                st = json.loads((d / "status.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
         if st is None:  # ponytail: re-reads results.json of CLI runs on every poll; write a status.json once if that gets slow
             try:
                 res = json.loads((d / "results.json").read_text(encoding="utf-8"))
@@ -89,7 +115,7 @@ def make_app(runs=Path("runs")):
             continue
         if st["state"] in ("queued", "running"):
             st.update(state="failed", error="interrupted: the app stopped", finished=now())
-            f.write_text(json.dumps(st, indent=1), encoding="utf-8")
+            write_json(f, st)
 
     def work(rid, opts):
         st, d = live[rid], runs / rid
@@ -113,7 +139,6 @@ def make_app(runs=Path("runs")):
     def start_run(pdf: UploadFile = File(...), photos: list[UploadFile] = File([]), report_date: str = Form(""),
                   embedder: Literal["clip", "dinov2", "megaloc"] = Form("dinov2"),
                   picker: Literal["first", "lightglue", "vlm"] = Form("first"), verdicts: bool = Form(True)):
-        # ponytail: no upload size limit (localhost, one user). Add one if this is ever exposed.
         if report_date:
             try:
                 date.fromisoformat(report_date)
@@ -121,7 +146,7 @@ def make_app(runs=Path("runs")):
                 raise HTTPException(400, "The report date must look like 2018-03-14.")
         if not (pdf.filename or "").lower().endswith(".pdf"):
             raise HTTPException(400, "Choose the report as a .pdf file.")
-        photos = [p for p in photos if Path(p.filename or "").suffix.lower() in PHOTO_SUFFIXES]  # skips .DS_Store and the like
+        photos = [p for p in photos if is_photo(p.filename)]  # skips .DS_Store, ._x.jpg and the like
         if not photos:
             raise HTTPException(400, "Choose at least one photo (.jpg, .jpeg, .png, .heic or .heif).")
         stamp, n = datetime.now().strftime("%Y-%m-%d_%H%M%S"), 1
@@ -169,4 +194,5 @@ if __name__ == "__main__":
     import uvicorn
     ap = argparse.ArgumentParser(description="Re-Walk web app (localhost only).")
     ap.add_argument("--port", type=int, default=8000)
-    uvicorn.run(make_app(), host="127.0.0.1", port=ap.parse_args().port)
+    port = ap.parse_args().port
+    uvicorn.run(make_app(port=port), host="127.0.0.1", port=port)

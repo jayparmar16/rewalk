@@ -3,12 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Re-Walk</title>
+<link rel="icon" href="data:,">  <!-- no favicon: stops a 404 on /favicon.ico -->
 <style>
   body { font: 15px/1.4 system-ui, sans-serif; max-width: 1000px; margin: 2em auto; padding: 0 1em; color: #222; }
   fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1em; }
   label { display: block; margin: .5em 0; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  tr.pick { cursor: pointer; }
   .failed { color: #b91c1c; } .done { color: #15803d; }
   pre { background: #f3f4f6; padding: .5em 1em; max-height: 14em; overflow: auto; }
   #msg { color: #b91c1c; }
@@ -45,7 +47,15 @@
 
 <script>
 // All text from the server goes in with textContent, never innerHTML.
-let current = null;
+let current = null;   // the run whose log is shown
+let polling = false;  // true until the shown run is seen finished
+
+function pick(id) {
+  current = id;
+  polling = true;
+  document.getElementById("curid").textContent = id;
+  document.getElementById("current").hidden = false;
+}
 
 function cell(tr, text, cls) {
   const td = tr.insertCell();
@@ -56,6 +66,9 @@ function cell(tr, text, cls) {
 
 function row(r) {
   const tr = document.createElement("tr");
+  tr.className = "pick";
+  tr.title = "Show the full log";
+  tr.onclick = () => { pick(r.id); refresh(); };
   const o = r.options || {};
   cell(tr, r.created.replace("T", " "));
   cell(tr, r.pdf);
@@ -78,10 +91,16 @@ async function refresh() {
   try {
     const runs = await (await fetch("/api/runs")).json();
     document.getElementById("runs").replaceChildren(...runs.map(row));
-    if (current) {
+    if (!current) {  // a reload while a run is going: pick it up again
+      const active = runs.find((r) => r.state === "queued" || r.state === "running");
+      if (active) pick(active.id);
+    }
+    if (current && polling) {
       const r = await (await fetch("/api/runs/" + encodeURIComponent(current))).json();
-      document.getElementById("log").textContent = r.progress.join("\n") + (r.error ? "\nFAILED: " + r.error : "");
-      if (r.state === "done" || r.state === "failed") current = null;
+      const log = document.getElementById("log");
+      log.textContent = r.progress.join("\n") + (r.error ? "\nFAILED: " + r.error : "");
+      log.scrollTop = log.scrollHeight;  // the box is short: show the newest line, not the first
+      if (r.state === "done" || r.state === "failed") polling = false;
     }
   } catch (e) { /* the app may be restarting; try again next second */ }
 }
@@ -103,12 +122,11 @@ document.getElementById("form").addEventListener("submit", async (ev) => {
   msg.textContent = "";
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    msg.textContent = typeof body.detail === "string" ? body.detail : "The upload was not accepted.";
+    msg.textContent = res.status === 413 ? "That upload is too big (the limit is 4 GB)."
+      : typeof body.detail === "string" ? body.detail : "The upload was not accepted.";
     return;
   }
-  current = (await res.json()).id;
-  document.getElementById("curid").textContent = current;
-  document.getElementById("current").hidden = false;
+  pick((await res.json()).id);
   refresh();
 });
 </script>

@@ -31,10 +31,18 @@ def failing_run(*args, **kw):
     raise ValueError("no date in the PDF <b>x</b>")
 
 
+def make_client(runs, **kw):
+    """The app only answers to its own Host (127.0.0.1 or localhost), so the test client calls itself localhost, not testserver."""
+    app = app_mod.make_app(runs, **kw)
+    return TestClient(app, base_url="http://localhost"), app
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "run", fake_run)
-    return TestClient(app_mod.make_app(tmp_path / "runs"))
+    c, app = make_client(tmp_path / "runs")
+    yield c
+    app.state.pool.shutdown(wait=True, cancel_futures=True)  # no worker thread outlives the test
 
 
 def upload(client, files, data=None):
@@ -65,8 +73,10 @@ def test_upload_run_list_and_report(client, tmp_path):
     assert client.get(f"/runs/{rid}/photos/0000.jpg").content == b"jpg"
     assert client.get(f"/runs/{rid}/../../pyproject.toml").status_code == 404
     assert "Re-Walk" in client.get("/").text
-    again = TestClient(app_mod.make_app(tmp_path / "runs"))  # a restart keeps the past run in the list
+    assert not list((tmp_path / "runs" / rid).glob("*.tmp"))  # status.json is written through a temp file that is swapped in
+    again, again_app = make_client(tmp_path / "runs")  # a restart keeps the past run in the list
     assert [r["id"] for r in again.get("/api/runs").json()] == [rid]
+    again_app.state.pool.shutdown()
 
 
 def test_same_second_uploads_get_different_ids(client):
@@ -83,6 +93,7 @@ def test_names_are_sanitised_and_non_images_skipped(client, tmp_path):
              ("photos", ("../../../escape.jpg", b"3", "image/jpeg")),
              ("photos", ("CON.jpg", b"4", "image/jpeg")),
              ("photos", (".DS_Store", b"5", "application/octet-stream")),
+             ("photos", ("sub/._x.jpg", b"7", "image/jpeg")),  # macOS AppleDouble metadata, never a photo
              ("photos", ("notes.txt", b"6", "text/plain"))]
     rid = upload(client, files).json()["id"]
     wait(client, rid)
@@ -121,7 +132,9 @@ def test_run_interrupted_by_restart_shows_failed(tmp_path):
     d.mkdir(parents=True)
     (d / "status.json").write_text(json.dumps({"state": "running", "created": "2026-01-01T00:00:00", "pdf": "r.pdf",
                                                "options": {}, "progress": ["x"]}))
-    row = TestClient(app_mod.make_app(tmp_path / "runs")).get("/api/runs").json()[0]
+    c, app = make_client(tmp_path / "runs")
+    row = c.get("/api/runs").json()[0]
+    app.state.pool.shutdown()
     assert row["state"] == "failed" and "interrupted" in row["error"]
 
 
@@ -132,11 +145,11 @@ def test_unknown_run_is_404(client):
 
 def test_unreadable_photo_is_set_aside(tmp_path):
     save_jpg(noise(1), tmp_path / "good.jpg", "2026:11:14 12:00:00")
-    (tmp_path / "._good.jpg").write_bytes(b"\x00\x05\x16\x07 not an image")
+    (tmp_path / "bad.jpg").write_bytes(b"\x00\x05\x16\x07 not an image")
     (tmp_path / "cut.jpg").write_bytes((tmp_path / "good.jpg").read_bytes()[:300])  # truncated
     usable, aside = read_photos(tmp_path, "2020-01-01")
     assert [p["name"] for p in usable] == ["good.jpg"]
-    assert {p["name"]: p["reason"] for p in aside} == {"._good.jpg": "can't read", "cut.jpg": "can't read"}
+    assert {p["name"]: p["reason"] for p in aside} == {"bad.jpg": "can't read", "cut.jpg": "can't read"}
 
 
 def test_windows_device_names_are_renamed_whatever_follows_them():
@@ -149,7 +162,7 @@ def test_cross_site_post_is_refused_but_same_site_works(client):
     files = [("pdf", PDF), JPG]
     assert client.post("/api/runs", files=files, headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.get("/api/runs", headers={"Origin": "http://evil.example"}).status_code == 403
-    ok = client.post("/api/runs", files=files, headers={"Origin": "http://testserver"})
+    ok = client.post("/api/runs", files=files, headers={"Origin": "http://localhost"})
     assert ok.status_code == 200
     wait(client, ok.json()["id"])
 
@@ -158,4 +171,48 @@ def test_status_file_cut_off_by_a_kill_does_not_stop_the_app(tmp_path):
     d = tmp_path / "runs" / "2026-01-01_000000"
     d.mkdir(parents=True)
     (d / "status.json").write_text('{"state": "runn')
-    assert TestClient(app_mod.make_app(tmp_path / "runs")).get("/api/runs").json() == []
+    c, app = make_client(tmp_path / "runs")
+    assert c.get("/api/runs").json() == []
+    app.state.pool.shutdown()
+
+
+def test_foreign_host_is_refused(client, tmp_path):
+    for host in ("evil.example", "evil.example:8000", "localhost.evil.example"):
+        assert client.get("/api/runs", headers={"Host": host}).status_code == 403
+        assert client.post("/api/runs", files=[("pdf", PDF), JPG], headers={"Host": host}).status_code == 403
+    assert list((tmp_path / "runs").iterdir()) == []
+    assert client.get("/api/runs", headers={"Host": "127.0.0.1"}).status_code == 200  # no port given: bare names are fine
+
+
+def test_host_must_carry_the_port_the_app_started_on(tmp_path):
+    c, app = make_client(tmp_path / "runs", port=8123)
+    assert c.get("/api/runs", headers={"Host": "127.0.0.1:8123"}).status_code == 200
+    assert c.get("/api/runs", headers={"Host": "localhost:8123"}).status_code == 200
+    assert c.get("/api/runs", headers={"Host": "localhost:9"}).status_code == 403
+    assert c.get("/api/runs", headers={"Host": "localhost"}).status_code == 403
+    app.state.pool.shutdown()
+
+
+def test_more_than_a_thousand_photos_are_accepted(client, tmp_path):
+    files = [("pdf", PDF)] + [("photos", (f"p{i:04}.jpg", b"x", "image/jpeg")) for i in range(1200)]
+    res = upload(client, files)
+    assert res.status_code == 200
+    rid = res.json()["id"]
+    wait(client, rid)
+    assert len(list((tmp_path / "runs" / rid / "inputs" / "photos").iterdir())) == 1200
+
+
+def test_too_big_upload_gets_413_and_leaves_no_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "run", fake_run)
+    monkeypatch.setattr(app_mod, "MAX_UPLOAD_BYTES", 2000)
+    c, app = make_client(tmp_path / "runs")
+    big = [("pdf", PDF), ("photos", ("a.jpg", b"x" * 5000, "image/jpeg"))]
+    assert upload(c, big).status_code == 413  # by Content-Length
+
+    def chunks():  # no Content-Length: counted as it arrives
+        for _ in range(10):
+            yield b"x" * 500
+    res = c.post("/api/runs", content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert res.status_code == 413
+    assert list((tmp_path / "runs").iterdir()) == []
+    app.state.pool.shutdown()
