@@ -309,7 +309,7 @@ The package, the CLI, the notebook and the tests are built and checked. `uv run 
 
 ### Milestone 2: done (2026-11-30)
 
-The FastAPI app is built and checked. `uv run pytest -q` passes (26 tests).
+The FastAPI app is built and checked. `uv run pytest -q` passes (30 tests).
 
 - **Code:** `rewalk/app.py` (the app, `python -m rewalk.app [--port N]`), `rewalk/static/index.html` (the one page, plain JS, all server text goes in with `textContent`), `tests/test_app.py`. New deps: `fastapi`, `uvicorn`, `python-multipart`, and `httpx` (dev).
 - **How it works:** `POST /api/runs` saves the PDF and photos to `runs/<date-time>/inputs/`, writes `status.json` and queues the run on a one-worker thread pool, so runs go one at a time. `GET /api/runs` lists every folder in `runs/` (CLI runs too, from `results.json`); `GET /api/runs/<id>` has the full progress. `/runs/<id>/...` serves each run folder. It binds to 127.0.0.1 only, with no login.
@@ -318,7 +318,8 @@ The FastAPI app is built and checked. `uv run pytest -q` passes (26 tests).
 - **Fixed by the verifier:** the `con .jpg` and `nul.tar.jpg` device names, a `status.json` cut off by a kill stopping the app from starting, no-photo uploads getting a 422 instead of the clear message, cross-site POSTs, and "Uploading..." text in the page.
 - **Real run through the app** (the PDF + `set_1`, dinov2, `first`, verdicts on, the upload sent as the page sends it): 26 verdict calls, 81 seconds, `report.html` and all 505 images served. Matching was 25 of 26 right (`b4a5ba39`, a worse edit, fell below the dinov2 cutoff) and one decoy (`2747ab96`) got through as `cant_tell`; the other decoy was "no match". Verdicts: **17 of 25** right, against 18 of 25 in milestone 1. Worse 7 of 7, same 8 of 9, repaired 2 of 9 (7 called "same"). The one-call difference is run-to-run noise. The subtle repaired edits are still where it fails.
 - **Edge runs:** a folder with a corrupt `._x.jpg`, a cut-off `cut.jpg`, a `.DS_Store`, a PNG with no date and nested duplicate names went through: the two bad files are set aside as "can't read", the PNG as "needs a date", `.DS_Store` is skipped, duplicates are `name_2`. A PDF with no date and no report date shows as failed with its message.
-- **Known limits (not fixed):** no upload size limit; Starlette refuses more than 1000 files in one upload (400); the leading dot of `._x.jpg` is dropped, so it shows as `_x.jpg`; `Host` is not checked, so DNS rebinding is possible in principle; the page shows progress only for a run started in that tab (after a reload, the list shows the last line); a `status.json` rewrite is not atomic.
+- **Known limits, now fixed (2026-11-30):** upload limit of 4 GB (`max_body_size`, 413) and 5000 photos (`form_limits`); `Host` must be `127.0.0.1` or `localhost` (with the port), else 403 (`[::1]`, other cases and a missing Host are refused too); the page resumes the full progress log after a reload, and a click on a run shows its log; `status.json` is written atomically; macOS `._*` files are skipped at upload (so the dot-drop in the name no longer matters).
+- **UI checked in a real browser (Edge through Playwright, 2026-11-30):** upload of the PDF and `set_1` folder, progress, reload mid-run, finished run, `report.html` (507 images, 0 broken), the no-PDF, no-photo and no-date errors all worked. Fixed: the log box showed the oldest lines, not the newest; `/favicon.ico` gave a 404. Left (cosmetic): a missing PDF shows only the browser's own "Please select a file" bubble; the report has no link back to the runs list; the form keeps its files after a start; the report's "no new photo" list includes the PDF's logos.
 
 ### Next steps: milestone 3, Test 1 (the harness and the run)
 
