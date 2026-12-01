@@ -531,6 +531,27 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Test 1d rules: lettered candidates, Gemma 4 and local verdicts (fixed before running, 2026-12-01)
+
+Why: in Test 1c, Qwen3.5 4B still answered the image number (3 of 20). Test 1d drops the numbers altogether: each candidate gets a text label right before its image, and the answer is a letter. Gemma 4 12B is checked too, and both local models get the Test 2 verdict test. Tests 1, 1b and 1c and their results stay as they are. These rules are not changed after the results are in.
+
+- **Letter prompt (fixed text).** The message is the labelled images in order, then the question:
+  - Before the new photo: `New photo:`. Before each candidate: `Candidate A:`, `Candidate B:` and so on (A to E for 5 candidates, in MegaLoc's rank order).
+  - The question, after the last image:
+    > Above are a new photo of a building and {k} candidate photos from an older report, labelled Candidate A to Candidate {last}. Which candidate shows the same building element in the same place as the new photo? The item may have changed (damage, repair) and the camera may have moved a little. Answer with the candidate's letter, or "none" if none of them shows it.
+  - Schema: `{"choice": one of "A".."{last}" or "none"}`, strict.
+  - With Ollama, each label and its image is one user message, and the question is the last user message. With Azure, the same order goes in one message as interleaved parts.
+- **Candidates, scoring and photos:** the same as Test 1b and Test 1c (Test 1b's MegaLoc top 5 on the distractor gallery; the 162 scored photos; the same 20 check photos as Test 1c).
+- **Local settings:** as in Test 1c (`/api/chat`, thinking off, `num_ctx` 16384, default sampling, one retry, then "no match"). For the Gemma fit check, time 5 calls first. If `ollama ps` shows any part on the CPU, use `num_ctx` 8192. If it still spills, use `gemma4:e4b-it-qat` and say so.
+- **Step 1, the 20-photo check.** A prompt passes for a model at **10 or more of 20 right**.
+  - Qwen3.5 4B with the letter prompt.
+  - Gemma 4 12B (`gemma4:12b-it-qat`) with the letter prompt and with Test 1c's number prompt.
+  - Report the answer counts for each.
+- **Step 2, all 162 scored photos:** each model runs with its best prompt from step 1 (more right; a tie goes to letters), if that prompt passed. Report the same tables as Test 1c, beside Test 1b's first choice (97/108) and Luna (102/108, old prompt, not re-run). There is no pass rule.
+- **Step 3, local verdicts, run whatever steps 1 and 2 show:** Qwen3.5 4B and Gemma 4 12B under the **Test 2 rules, unchanged** (all 9 sets, 3 runs, the same verdict prompt and wrong-photo check), with the local settings, one worker, and their own cache folders, at $0. Compare with Luna's Test 2 numbers. The verdict prompt has no candidate numbers, so it is not affected by steps 1 and 2.
+- **The app's picker prompt is not changed** in Test 1d. Luna was never tried with letters; that is decided later.
+- **Cost:** no paid calls.
+
 ### Test 1c rules: a clearer picker prompt and local VLMs (fixed before running, 2026-12-01)
 
 Why: in Test 1b, Qwen3.5 4B answered the image number, not the candidate number, so it scored 0 under the rule. Test 1c fixes the prompt, checks the fix on a small set, and, if it helps, runs Qwen and Gemma 4 on the full set. Test 1 and Test 1b and their results stay as they are. These rules are not changed after the results are in.
