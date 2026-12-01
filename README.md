@@ -114,6 +114,24 @@ runs/<date-time>/
 
 New `results.json` fields: each report photo has `caption` (the item name, or "") next to `text`; each replaced, newer-found and no-match row has `top` (the 5 closest report photos as `{id, score}`, best first; the score is the cosine similarity); each replaced row has `flags` (the "needs review" reasons, `[]` if none); and `usage` has `calls`, `tokens_in`, `tokens_out`, `seconds` (model time), `run_seconds` (the whole run) and `dollars`. Older runs lack these; their reports and CSV still work.
 
+## Dallas test set
+
+AI-edited copies of 25 photos from the Dallas City Hall and Garage PCA (Feb 2026): each photo has a same, minor, moderate, severe and repaired version, 125 in all. They are private test photos, kept local, and the report photos already show a named deficiency, so each edit has a known answer. Made with `gpt-image-1.5`; plan.md ("Dallas test set: done") has the details, the cost (about $15.29) and the matching result (every photo of every category lands on its own report photo).
+
+- **Files:** `data/reports/dallas_2026/report.pdf` (the report), `data/old_photos/dallas_2026/` (its 72 photos), `data/report_context_dallas.csv` (what each photo shows and why it was or wasn't used), and in `data/test_set_dallas/`: `same/ minor/ moderate/ severe/ repaired/` (25 images each, one per report photo, so the tool can run on one folder), `answer_key.csv` (expected verdict, exact prompt, tokens, eye-check mark), `prompts.csv` (the 125 prompts) and `README.md` (the 25 picks).
+- **Rebuild the viewer** (report photo and its deficiency, then the five edits, each markable too subtle / right / too strong; open `data/test_set_dallas/index.html`):
+
+```
+uv run python scripts/severity_viewer.py --set dallas
+```
+
+- **Make more images:** change `prompts.csv`, then run the dry run (free, the default: no network, placeholders in a temp folder). `--go` really calls the image API and is **paid**, about $0.11 per image; made images are skipped, so a rerun only makes what is missing.
+
+```
+uv run python scripts/make_severity_edits.py --set dallas                # dry run
+uv run python scripts/make_severity_edits.py --set dallas --only 5 --go  # PAID: 5 per category
+```
+
 ## Tests and notebook
 
 ```

@@ -8,6 +8,7 @@ One running record of the useful numbers, newest first. Each line points to wher
 
 | Date | Finding | Numbers | Source |
 |---|---|---|---|
+| 2026-12-01 | Dallas matching check (MegaLoc, cutoff 0.18, picker first, no verdicts, 72-photo gallery) | all 5 folders: 25/25 on their own report photo, 0 wrong, 0 no match, top-1 and top-5 25/25 each (125/125). Lowest score per folder: same 0.361, minor 0.387, moderate 0.281, severe 0.211, repaired 0.228. The photos' stored date (2026-11-14) is after the report's (2026-02-20), so none was set aside | plan.md "Dallas test set: done" |
 | 2026-12-01 | Dallas eye check (user) | 112 of 125 right; **13 of 25 minor too subtle** (all other categories right). The 13 were remade with a generic size-based minor wording (3–5% of the photo, "fairly easy to spot, but not obvious"), $1.45 | `data/test_set_dallas/answer_key.csv` (`checked`) |
 | 2026-12-01 | Dallas set made | 125 images (25 photos × same, minor, moderate, severe, repaired). `gpt-image-1.5`, high fidelity, about 6,500 tokens in and 1,900 out per image, about $13.84 in all (price not confirmed). 29 of 72 report photos were usable. | `data/test_set_dallas/` |
 | 2026-12-01 | Every Dallas report photo already shows a named deficiency, so "repaired" is a fair test there | on Meridian, "repaired" was fair for 5 of 26 items (11 had no visible damage, 10 were doubtful) | `data/report_context.md`, `data/report_context_dallas.csv` |

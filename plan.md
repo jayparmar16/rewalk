@@ -701,13 +701,47 @@ Collected from the v1 to v3 sets, Test 2's 35 always-wrong photos, the severity 
 14. A "same" edit is a re-draw, not a copy. It can move pavers, drop a sign or change a window's panes, so "same" is not truly unchanged. Verdict tests no longer score "same"; it stays in matching tests.
 15. AI camera moves (mild 15°, hard 30°) add scene changes, and code-added blur is unrealistic. The hard level is left out of verdict tests, and new verdict sets use no blur.
 
-20. **Minor on a photo that already shows damage** (Dallas): "one more small X" gets lost among the existing damage (13 of 25 too subtle, even with "easy to spot"). Use a generic wording instead, with no placement and no "clean spot", because rusty pipes have no clean surface: "Add a small amount of new {deficiency} that can be spotted fairly easily when compared with the original, but is not obvious, covering roughly 3-5% of the photo. Keep all the existing damage as it is." Not "easy to spot": that risks making it too obvious.
-
 **Process**
 16. Dry run first (free). Then 5 paid samples per category. Then a check by eye in the viewer (*too subtle / right / too strong*), including that "same" has no accidental change. Remake a miss at most twice. Use only *right* photos.
 17. Privacy: blur faces and plates before any upload; random file names; an "AI-edited" tag in the metadata; never share the photos.
 18. Answer key per photo: source, report photo id(s), `also_matches`, expected verdict, severity, the exact prompt, model, tokens, and the eye-check mark. One photo per report photo per set, so the whole tool can run on one set.
 19. Decoys: a few photos of another building (no Payne-style reuse in the gallery), whose answer is "no match".
+20. **Minor on a photo that already shows damage** (Dallas): "one more small X" gets lost among the existing damage (13 of 25 too subtle, even with "easy to spot"). Use a generic wording instead, with no placement and no "clean spot", because rusty pipes have no clean surface: "Add a small amount of new {deficiency} that can be spotted fairly easily when compared with the original, but is not obvious, covering roughly 3-5% of the photo. Keep all the existing damage as it is." Not "easy to spot": that risks making it too obvious.
+
+### Dallas test set: done (2026-12-01)
+
+A second set of AI-edited test photos, built from the Dallas City Hall and Parking Garage PCA (Feb 2026) with the lessons above. Files are in `data/test_set_dallas/` (the folder README has the 25 picks); the photos are private and local.
+
+**What was made**
+- **25 of the 72 report photos, 5 edits each = 125 images:** same, minor, moderate, severe, repaired, one folder per category with one image per report photo. The report reader finds the same 72 photos and ids as `data/old_photos/dallas_2026/`. `answer_key.csv` has the expected verdict (same, worse for the three severities, repaired), the exact prompt and the tokens per image; `prompts.csv` holds the 125 prompts the user reviewed before anything was paid.
+- **Every report photo already shows a named deficiency,** so "repaired" is fair for all 25 (on Meridian it was fair for 5 of 26), and minor, moderate and severe make that deficiency worse in steps.
+- **Same model and settings for all:** `gpt-image-1.5`, high input fidelity, quality medium, 1536x1024 (1024x1536 for portrait), cropped back to the photo's own shape, no blur, no camera move. 21 photos are portrait and 4 landscape; all keep their shape within 1%.
+- **Why 47 of the 72 were skipped** (43 not usable, plus 4 usable near-duplicates):
+  - 15: readable text in frame (signs, nameplates, labels);
+  - 15: the deficiency is not visible in the photo (age, performance or a part not shown);
+  - 5: carpet with only a faint stain;
+  - 5: busy, sideways or a person in frame;
+  - 3: not a deficiency photo (cover, p. 8 overview, garage intro);
+  - 4: usable but a near-duplicate of a picked photo (2 on the same page and deficiency, 2 carpet).
+- **Process:** dry run, 5 paid samples per category, the user's eye check in the viewer, the other 100 images, then 13 remakes.
+
+**Cost:** about **$15.29**, from the tokens in the key. The 125 images in the key hold 776,418 tokens in and 238,718 out, which is $13.85 at a guessed $8 per 1M in and $32 per 1M out. The 13 first-try minor photos that were replaced are no longer in the key; at the minor average ($0.111 each) they add $1.44. **The price is a guess, not confirmed.** The tests made no paid call.
+
+**Eye check (the user):** 112 of 125 right. 13 of the 25 minor photos were too subtle (all other categories right), because "one more small X" is lost among damage already in the photo (lesson 20). The 13 were remade with a generic size-based wording and are now right: all 125 are `checked=right`.
+
+**Matching check (free):** MegaLoc, first choice, cutoff 0.18, `near_dup=True`, verdicts off, one run per category folder with the Dallas PDF (72 report photos, report date 2026-02-20). The new photos carry a stored date of 2026-11-14, later than the report, so none was set aside and no `report_date` was needed (a photo with no stored date, or one before the report date, is set aside).
+
+| Folder | Own report photo | Wrong photo | No match | Top 1 | Top 5 | Lowest score |
+|---|---|---|---|---|---|---|
+| same | 25 | 0 | 0 | 25/25 | 25/25 | 0.361 |
+| minor | 25 | 0 | 0 | 25/25 | 25/25 | 0.387 |
+| moderate | 25 | 0 | 0 | 25/25 | 25/25 | 0.281 |
+| severe | 25 | 0 | 0 | 25/25 | 25/25 | 0.211 |
+| repaired | 25 | 0 | 0 | 25/25 | 25/25 | 0.228 |
+
+No misses in 125. The gallery is only the 72 Dallas photos, so this is an easier test than Test 1b's, and severe (lowest score 0.211, against a cutoff of 0.18) is the nearest to the cutoff.
+
+**Next:** Test 3, the verdict test on this set: minor, moderate, severe and repaired only ("same" is not scored). Its own rules, with the pass rule, the call cap and a cost estimate, are written first, before any paid call.
 
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 

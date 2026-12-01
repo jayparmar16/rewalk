@@ -1,4 +1,4 @@
-# Dallas City Hall test set (plan, no images made yet)
+# Dallas City Hall test set (made 2026-12-01)
 
 AI-edited copies of 25 photos from the Dallas City Hall and Parking Garage PCA (Feb 2026, `data/reports/dallas_2026/report.pdf`). Each report photo already shows a named deficiency, so each gets five edits with a known answer:
 
@@ -6,7 +6,7 @@ AI-edited copies of 25 photos from the Dallas City Hall and Parking Garage PCA (
 - **minor, moderate, severe**: the named deficiency made worse in steps
 - **repaired**: the deficiency fixed as the report recommends
 
-`prompts.csv` has the 125 prompts (25 photos x 5 categories) for review. `data/report_context_dallas.csv` has all 72 extracted photos with the PDF's deficiency and recommendation text, what each photo shows, and why it was or wasn't used. Nothing here has been sent to an image model. The photos are private; keep them local.
+`prompts.csv` has the 125 prompts (25 photos x 5 categories) for review. `data/report_context_dallas.csv` has all 72 extracted photos with the PDF's deficiency and recommendation text, what each photo shows, and why it was or wasn't used. The photos are private; keep them local.
 
 ## The 25 picks
 
@@ -65,3 +65,6 @@ Each photo was matched to its row by the y-range of its picture against the para
 - **p022_1, p029_1, p033_1, p036_1**: the paragraph is taller than the picture; it is the only one in the row. A trailing system heading that the PDF puts in the same text block is left out.
 - Quotes are exact except that line breaks are joined into single spaces (a hyphen at a line end is joined with no space). The PDF's own typo "age-elated" (p. 32) is kept.
 - `item` has no leading "the", because the templates already say "the {item}".
+
+## Status (2026-12-01)
+All 125 images are made with `gpt-image-1.5` (about $15.29 with the 13 remakes; the price is a guess). The user eye-checked them: 112 right first time, 13 minor too subtle and remade once with a generic wording, then all right. MegaLoc matched all 125 to their own report photo. Details: plan.md "Dallas test set: done".
