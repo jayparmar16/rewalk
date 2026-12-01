@@ -82,3 +82,105 @@ def test_go_and_dry_run_conflict_and_dry_run_cannot_write_into_data():
     with mock.patch.object(sev, "OpenAI") as openai_cls, pytest.raises(AssertionError):
         sev.main(["--out", str(sev.ROOT / "data/x_test_severity")])
     openai_cls.assert_not_called()
+
+
+# ---- Dallas set: prompts.csv in, <category>/<hex>.jpg and answer_key.csv out ----
+CATS = ["same", "minor", "moderate", "severe", "repaired"]
+DALLAS_IDS = ["p018_1", "p019_1", "p020_1"]
+PROMPT_COLS = "id source category item deficiency_short wording size blur_boxes date_stamp prompt".split()
+
+
+def fake_prompts(path, ids=DALLAS_IDS):
+    import json
+    from PIL import Image
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(PROMPT_COLS)
+        for i in ids:
+            src = f"data/old_photos/dallas_2026/{i}.jpeg"
+            size = "1024x1536" if (lambda im: im.height > im.width)(Image.open(sev.ROOT / src)) else "1536x1024"
+            for c in CATS:
+                w.writerow([i, src, c, "the wall", f"crack {i}", f"{c} wording {i}", size, json.dumps([[5, 5, 40, 40]]), "no",
+                            f"Verbatim prompt, {c}, {i}. Keep it."])
+    return path
+
+
+def test_dallas_plan_parses_and_only_takes_first_n_ids(tmp_path):
+    prompts = fake_prompts(tmp_path / "prompts.csv")
+    plan = sev.build_dallas_plan(sev.ROOT, prompts)
+    assert len(plan) == 15 and plan[0]["key"] == ("p018_1", "same") and plan[0]["blur"] == [(5, 5, 40, 40)]
+    assert plan[0]["prompt"] == "Verbatim prompt, same, p018_1. Keep it."
+    two = sev.build_dallas_plan(sev.ROOT, prompts, only=2)
+    assert len(two) == 10 and [p["key"][0] for p in two[::5]] == ["p018_1", "p019_1"]
+    assert [p["key"][1] for p in two[:5]] == CATS
+
+
+def test_dallas_dry_run_folders_answer_key_and_no_client(tmp_path):
+    prompts = fake_prompts(tmp_path / "prompts.csv")
+    out = tmp_path / "out"
+    with mock.patch.object(sev, "OpenAI") as openai_cls:
+        sev.main(["--prompts", str(prompts), "--out", str(out)])
+    openai_cls.assert_not_called()
+    rows = list(csv.DictReader(open(out / "answer_key.csv", encoding="utf-8")))
+    assert list(rows[0]) == sev.DALLAS_FIELDS and len(rows) == 15
+    verdict = {"same": "same", "minor": "worse", "moderate": "worse", "severe": "worse", "repaired": "repaired"}
+    for r in rows:
+        assert r["photo"].startswith(r["category"] + "/") and r["set"] == r["category"] and (out / r["photo"]).exists()
+        assert r["expected_verdict"] == verdict[r["category"]] and r["model"] == "dry-run"
+        assert r["severity"] == (r["category"] if r["category"] in ("minor", "moderate", "severe") else "")
+        assert r["item_id"] == "dallas_2026_" + r["report_photo"] and r["deficiency_short"] == f"crack {r['report_photo']}"
+    assert {r["category"] for r in rows} == set(CATS)
+    before = (out / "answer_key.csv").read_text(encoding="utf-8")
+    sev.main(["--prompts", str(prompts), "--out", str(out)])  # rerun: nothing new
+    assert (out / "answer_key.csv").read_text(encoding="utf-8") == before
+
+
+def test_dallas_default_dry_run_goes_to_temp_not_data(tmp_path):
+    prompts = fake_prompts(tmp_path / "prompts.csv")
+    with mock.patch.object(sev, "OpenAI") as openai_cls, pytest.raises(AssertionError):
+        sev.main(["--prompts", str(prompts), "--out", str(sev.ROOT / "data/test_set_dallas")])
+    openai_cls.assert_not_called()
+    with pytest.raises(SystemExit):
+        sev.main(["--set", "dallas", "--go", "--dry-run"])
+
+
+def test_dallas_go_sends_prompt_verbatim_with_row_size_and_blurs(tmp_path):
+    import base64
+    import io
+    from PIL import Image, ImageChops
+    prompts = fake_prompts(tmp_path / "prompts.csv", ["p018_1", "p019_1"])
+    sizes = {r["id"]: r["size"] for r in csv.DictReader(open(prompts, encoding="utf-8"))}
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), "gray").save(buf, "PNG")
+    client = mock.MagicMock()
+    client.images.edit.return_value = mock.Mock(data=[mock.Mock(b64_json=base64.b64encode(buf.getvalue()).decode())],
+                                                usage=mock.Mock(input_tokens=7, output_tokens=9))
+    sev.run(sev.ROOT, tmp_path / "out", client, "gpt-image-1.5", only=1, prompts=prompts)
+    calls = client.images.edit.call_args_list
+    assert len(calls) == 5  # one id x 5 categories
+    assert {c.kwargs["prompt"] for c in calls} == {f"Verbatim prompt, {c}, p018_1. Keep it." for c in CATS}
+    assert {(c.kwargs["size"], c.kwargs["quality"], c.kwargs["input_fidelity"]) for c in calls} == {(sizes["p018_1"], "medium", "high")}
+    sent = Image.open(io.BytesIO(calls[0].kwargs["image"][1])).convert("RGB")
+    orig = Image.open(sev.ROOT / "data/old_photos/dallas_2026/p018_1.jpeg").convert("RGB")
+    assert ImageChops.difference(sent.crop((5, 5, 40, 40)), orig.crop((5, 5, 40, 40))).getbbox()  # the box was blurred
+    assert not ImageChops.difference(sent.crop((60, 60, 90, 90)), orig.crop((60, 60, 90, 90))).getbbox()  # the rest was not
+    rows = list(csv.DictReader(open(tmp_path / "out/answer_key.csv", encoding="utf-8")))
+    assert len(rows) == 5 and {(r["input_tokens"], r["output_tokens"]) for r in rows} == {("7", "9")}
+    assert all(r["model"] == "azure:gpt-image-1.5" for r in rows)
+
+
+def test_dallas_viewer_links_resolve_and_unmade_photos_are_empty(tmp_path):
+    import json
+    import re
+    import severity_viewer as viewer
+    prompts = fake_prompts(tmp_path / "prompts.csv", ["p018_1", "p019_1"])
+    out = tmp_path / "out"
+    sev.main(["--prompts", str(prompts), "--out", str(out), "--only", "1"])  # only p018_1 is made
+    viewer.main(out, prompts)
+    html = (out / "index.html").read_text(encoding="utf-8")
+    data = json.loads(re.search(r"const DATA = (.*?), MARK = ", html, re.S).group(1))
+    assert [g["item_id"] for g in data] == ["p018_1", "p019_1"] and list(data[0]["cells"]) == CATS
+    assert all((out / g["report"]).exists() for g in data)
+    assert all((out / c["photo"]).exists() for c in data[0]["cells"].values())
+    assert all(c["photo"] is None for c in data[1]["cells"].values())
+    assert data[0]["notes"] == "crack p018_1" and data[0]["cells"]["minor"]["defect"] == "minor wording p018_1"

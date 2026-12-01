@@ -10,11 +10,20 @@ medium quality, 1536x1024 cropped back to 4:3); no blur, no camera move. Rerunni
     uv run python scripts/make_severity_edits.py              dry run (default): no network, placeholders in a temp folder
     uv run python scripts/make_severity_edits.py --only 5     5 per step (dry run unless --go)
     uv run python scripts/make_severity_edits.py --go         PAID: calls the image API
+
+Dallas set (--set dallas): 25 report photos x 5 categories (same, minor, moderate, severe, repaired), read from
+data/test_set_dallas/prompts.csv (or --prompts <csv>); each prompt is sent verbatim. Output in data/test_set_dallas/:
+<category>/<hex>.jpg and answer_key.csv. --only N = the first N ids in prompts.csv x all their categories.
+
+    uv run python scripts/make_severity_edits.py --set dallas                dry run
+    uv run python scripts/make_severity_edits.py --set dallas --only 5 --go  PAID: 25 images
+    uv run python scripts/make_severity_edits.py --set dallas --go           PAID: all 125 (made ones are skipped)
 """
 import argparse
 import base64
 import csv
 import io
+import json
 import os
 import secrets
 import tempfile
@@ -46,6 +55,10 @@ STEPS = {  # severity -> (the "what", the size sentence)
 }
 FIELDS = ["photo", "severity", "set", "report_photo", "also_matches", "item_id", "expected_verdict", "edit", "source",
           "prompt", "model", "input_tokens", "output_tokens", "made_at", "checked", "notes"]
+
+DALLAS_FIELDS = ["photo", "set", "report_photo", "source", "item_id", "category", "expected_verdict", "severity",
+                 "deficiency_short", "wording", "prompt", "model", "input_tokens", "output_tokens", "made_at", "checked", "notes"]
+VERDICT = {"same": "same", "minor": "worse", "moderate": "worse", "severe": "worse", "repaired": "repaired"}
 
 MINOR = {
     "B2011-01": "a hairline crack through one brick",
@@ -120,19 +133,45 @@ def build_plan(root, only=None):
     v2.sort(key=lambda r: r["item_id"])
     if only:  # an even spread over the items, the same ones in both steps
         v2 = v2[::max(1, len(v2) // only)][:only]
-    return [dict(severity=sev, source=r["source"], report_photo=r["report_photo"], also_matches=r["also_matches"],
+    plan = [dict(severity=sev, source=r["source"], report_photo=r["report_photo"], also_matches=r["also_matches"],
                  item_id=r["item_id"], prompt=prompt_for(sev, items[r["item_id"]]["description"], r["item_id"].split("_", 2)[2]))
             for sev in STEPS for r in v2]
+    for p in plan:
+        p.update(key=(p["source"], p["severity"]), folder=f"{p['severity']}/set_1", size=SIZE,
+                 blur=BLUR_BOXES.get(p["source"], []),
+                 row=dict(severity=p["severity"], set=1, report_photo=p["report_photo"], also_matches=p["also_matches"],
+                          item_id=p["item_id"], expected_verdict="worse", edit=f"worse_{p['severity']}", source=p["source"],
+                          prompt=p["prompt"]))
+    return plan
 
 
-def prepare(root, rel):
+def build_dallas_plan(root, prompts, only=None):
+    """One row per prompts.csv row, in file order; --only N keeps the first N ids with all their categories."""
+    rows = list(csv.DictReader(open(prompts, encoding="utf-8")))
+    ids = list(dict.fromkeys(r["id"] for r in rows))[:only]
+    plan = []
+    for r in rows:
+        if r["id"] not in ids:
+            continue
+        src = r["source"] or f"data/old_photos/dallas_2026/{r['id']}.jpeg"
+        cat = r["category"]
+        plan.append(dict(
+            key=(r["id"], cat), source=src, prompt=r["prompt"], folder=cat, size=r["size"],
+            blur=[tuple(b) for b in json.loads(r["blur_boxes"] or "[]")],
+            row=dict(set=cat, report_photo=r["id"], source=src, item_id=f"dallas_2026_{r['id']}", category=cat,
+                     expected_verdict=VERDICT[cat], severity=cat if cat in ("minor", "moderate", "severe") else "",
+                     deficiency_short=r["deficiency_short"], wording=r["wording"], prompt=r["prompt"])))
+    return plan
+
+
+def prepare(root, rel, boxes=()):
     im = ImageOps.exif_transpose(Image.open(root / rel)).convert("RGB")
-    for box in BLUR_BOXES.get(rel, []):
+    for box in boxes:
         im.paste(im.crop(box).filter(ImageFilter.GaussianBlur(12)), box[:2])
     return im
 
 
-def edit(client, model, im, prompt):
+def edit(client, model, im, prompt, size=SIZE):
     """Returns (image, usage). With no client (dry run): a placeholder like the notebook's, no network."""
     if client is None:
         out = ImageOps.autocontrast(im.resize((im.width * 4, im.height * 4), Image.LANCZOS))
@@ -141,46 +180,50 @@ def edit(client, model, im, prompt):
     buf = io.BytesIO()
     im.save(buf, "PNG")
     resp = client.images.edit(model=model, image=("photo.png", buf.getvalue(), "image/png"), prompt=prompt,
-                              size=SIZE, quality=QUALITY, input_fidelity=INPUT_FIDELITY)
+                              size=size, quality=QUALITY, input_fidelity=INPUT_FIDELITY)
     out = Image.open(io.BytesIO(base64.b64decode(resp.data[0].b64_json))).convert("RGB")
     return ImageOps.fit(out, (round(out.height * im.width / im.height), out.height)), resp.usage
 
 
-def run(root, out_dir, client=None, model="dry-run", only=None):
+def run(root, out_dir, client=None, model="dry-run", only=None, prompts=None):
+    """prompts=None: the Meridian minor/moderate set; prompts=<csv>: the Dallas set."""
     key_path = out_dir / "answer_key.csv"
-    done = {(r["source"], r["severity"]) for r in csv.DictReader(open(key_path, encoding="utf-8"))} if key_path.exists() else set()
-    plan = build_plan(root, only)
-    todo = [p for p in plan if (p["source"], p["severity"]) not in done]
+    fields = DALLAS_FIELDS if prompts else FIELDS
+    keycols = ("report_photo", "category") if prompts else ("source", "severity")
+    done = {tuple(r[c] for c in keycols) for r in csv.DictReader(open(key_path, encoding="utf-8"))} if key_path.exists() else set()
+    plan = build_dallas_plan(root, prompts, only) if prompts else build_plan(root, only)
+    todo = [p for p in plan if p["key"] not in done]
     print(f"{len(plan)} planned, {len(done)} already made, {len(todo)} to make ({'azure:' + model if client else 'DRY RUN'}) in {out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "README.txt").write_text(
-        "Every image here is AI-edited. They show made-up damage on a real school (minor and moderate).\n"
-        "Label them 'AI-edited' wherever they are shared. Answers: answer_key.csv.\n")
-    prepared = {rel: prepare(root, rel) for rel in dict.fromkeys(p["source"] for p in todo)}
+    if not prompts:
+        (out_dir / "README.txt").write_text(
+            "Every image here is AI-edited. They show made-up damage on a real school (minor and moderate).\n"
+            "Label them 'AI-edited' wherever they are shared. Answers: answer_key.csv.\n")
+    prepared = {}
+    for p in todo:  # one blurred copy per (photo, boxes)
+        prepared.setdefault((p["source"], tuple(p["blur"])), prepare(root, p["source"], p["blur"]))
     new_key = not key_path.exists()
     with open(key_path, "a", newline="", encoding="utf-8") as f, ThreadPoolExecutor(4) as pool:
-        writer = csv.DictWriter(f, FIELDS)
+        writer = csv.DictWriter(f, fields)
         if new_key:
             writer.writeheader()
-        jobs = {pool.submit(edit, client, model, prepared[p["source"]], p["prompt"]): p for p in todo}
+        jobs = {pool.submit(edit, client, model, prepared[(p["source"], tuple(p["blur"]))], p["prompt"], p["size"]): p for p in todo}
         for n, job in enumerate(as_completed(jobs), 1):
             p = jobs[job]
             try:
                 im, usage = job.result()
             except Exception as e:
-                print(f"[{n}/{len(todo)}] FAILED {p['source']} {p['severity']}: {e}")
+                print(f"[{n}/{len(todo)}] FAILED {p['source']} {p['key'][1]}: {e}")
                 continue
-            photo = f"{p['severity']}/set_1/{secrets.token_hex(4)}.jpg"
+            photo = f"{p['folder']}/{secrets.token_hex(4)}.jpg"
             (out_dir / photo).parent.mkdir(parents=True, exist_ok=True)
-            save(im, out_dir / photo, f"Re-Walk severity set ({'azure:' + model if client else 'dry-run'})")
+            save(im, out_dir / photo, f"Re-Walk {'Dallas' if prompts else 'severity'} set ({'azure:' + model if client else 'dry-run'})")
             writer.writerow(dict(
-                photo=photo, severity=p["severity"], set=1, report_photo=p["report_photo"], also_matches=p["also_matches"],
-                item_id=p["item_id"], expected_verdict="worse", edit=f"worse_{p['severity']}", source=p["source"],
-                prompt=p["prompt"], model=f"azure:{model}" if client else "dry-run",
+                p["row"], photo=photo, model=f"azure:{model}" if client else "dry-run",
                 input_tokens=usage.input_tokens if usage else "", output_tokens=usage.output_tokens if usage else "",
                 made_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), checked="", notes=""))
             f.flush()
-            print(f"[{n}/{len(todo)}] {p['source'].split('/')[-1]:18} {p['severity']:9} -> {photo}")
+            print(f"[{n}/{len(todo)}] {p['source'].split('/')[-1]:18} {p['key'][1]:9} -> {photo}")
 
 
 def main(argv=None):
@@ -188,18 +231,23 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="the default: no network, placeholders in a temp folder")
     ap.add_argument("--go", action="store_true", help="PAID: really call the image API (writes to data/test_set_severity)")
     ap.add_argument("--only", type=int, metavar="N", help="make just N per step (an even spread of items)")
-    ap.add_argument("--out", type=Path, help="output folder (default: data/test_set_severity, or a temp folder in a dry run)")
+    ap.add_argument("--out", type=Path, help="output folder (default: data/test_set_severity or data/test_set_dallas, or a temp folder in a dry run)")
+    ap.add_argument("--set", choices=["meridian", "dallas"], default="meridian", help="which set (default meridian)")
+    ap.add_argument("--prompts", type=Path, help="Dallas prompts.csv (default: data/test_set_dallas/prompts.csv); implies --set dallas")
     args = ap.parse_args(argv)
+    dallas = args.set == "dallas" or args.prompts is not None
+    prompts = (args.prompts or ROOT / "data/test_set_dallas/prompts.csv") if dallas else None
     if args.go and args.dry_run:
         ap.error("--go and --dry-run cannot be used together")
     if not args.go:
-        out = (args.out or Path(tempfile.gettempdir()) / "rewalk_severity_dryrun").resolve()
+        out = (args.out or Path(tempfile.gettempdir()) / ("rewalk_dallas_dryrun" if dallas else "rewalk_severity_dryrun")).resolve()
         assert (ROOT / "data") not in out.parents, "a dry run must not write into data/"
-        return run(ROOT, out, None, only=args.only)
+        return run(ROOT, out, None, only=args.only, prompts=prompts)
     load_env(ROOT / ".env")
     url = urlsplit(os.environ["AZURE_OPENAI_ENDPOINT"])  # keep only https://<resource>.<domain>
     client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/", api_key=os.environ["AZURE_OPENAI_API_KEY"], max_retries=5)
-    run(ROOT, args.out or ROOT / "data/test_set_severity", client, os.environ["AZURE_OPENAI_IMAGE_DEPLOYMENT"], args.only)
+    run(ROOT, args.out or ROOT / ("data/test_set_dallas" if dallas else "data/test_set_severity"), client,
+        os.environ["AZURE_OPENAI_IMAGE_DEPLOYMENT"], args.only, prompts)
 
 
 if __name__ == "__main__":
