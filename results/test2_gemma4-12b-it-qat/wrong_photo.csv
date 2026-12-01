@@ -1,0 +1,157 @@
+level,set,photo,item_id,expected,report_photo,wrong_report_photo,similarity,same_item,verdict,reason,noticed,tokens_in,tokens_out,seconds
+aligned,set_2,d63b5fef.jpg,meridian_2018_B3011-02,worse,data/old_photos/meridian_2018/B3011-02_1.jpeg,p051_1,0.0779,no,cant_tell,"Only one image was provided, so a comparison is not possible.",True,731,36,3.12
+aligned,set_3,f304803d.jpg,meridian_2018_B3011-02,repaired,data/old_photos/meridian_2018/B3011-02_1.jpeg,p161_2,0.1224,no,cant_tell,Only one photo was provided.,True,721,29,3.08
+aligned,set_2,967ab158.jpg,meridian_2018_B2031-01,same,data/old_photos/meridian_2018/B2031-01_1.jpeg,p160_1,0.2596,no,cant_tell,only one image was provided.,True,708,29,3.11
+aligned,set_3,7c21e243.jpg,meridian_2018_B2031-01,worse,data/old_photos/meridian_2018/B2031-01_1.jpeg,p164_3,0.2564,unsure,cant_tell,Only one image was provided.,True,707,30,3.05
+aligned,set_3,00228877.jpg,meridian_2018_B2021-03,same,data/old_photos/meridian_2018/B2021-03_1.jpeg,p028_4,0.3766,yes,repaired,The cracked masonry and rusted lintels have been repaired and the window unit is new.,False,777,39,3.27
+aligned,set_2,c2863fab.jpg,meridian_2018_B2011-03,worse,data/old_photos/meridian_2018/B2011-03_2.jpeg,p031_1,0.2318,no,cant_tell,Only one image was provided.,True,730,29,3.1
+aligned,set_2,e75ee69c.jpg,meridian_2018_B2021-03,repaired,data/old_photos/meridian_2018/B2021-03_1.jpeg,p155_1,0.3091,no,cant_tell,Only one photo was provided.,True,710,29,3.01
+aligned,set_3,e3262191.jpg,meridian_2018_B2011-03,repaired,data/old_photos/meridian_2018/B2011-03_2.jpeg,p156_3,0.3505,no,cant_tell,only one image is provided for comparison.,True,708,31,3.08
+aligned,set_3,a5f9f8a4.jpg,meridian_2018_G2042-01,worse,data/old_photos/meridian_2018/G2042-01_1.jpeg,p051_1,0.1664,no,cant_tell,There is no second image provided to compare with the old photo.,True,731,36,3.15
+aligned,set_2,a5850c72.jpg,meridian_2018_G2042-01,same,data/old_photos/meridian_2018/G2042-01_1.jpeg,p029_1,0.1839,yes,repaired,The grates over the basement window opening appear to be newer and more intact than in the original photo.,False,716,43,3.29
+aligned,set_3,b682243a.jpg,meridian_2018_B2021-02,same,data/old_photos/meridian_2018/B2021-02_3.jpeg,p200_4,0.3375,unsure,cant_tell,Only one image was provided for comparison.,True,722,32,3.05
+aligned,set_2,d3fb59ff.jpg,meridian_2018_B2021-02,repaired,data/old_photos/meridian_2018/B2021-02_3.jpeg,p154_4,0.2931,yes,cant_tell,Only one image was provided.,True,707,29,3.08
+aligned,set_2,7e728ca9.jpg,meridian_2018_G2041-01,worse,data/old_photos/meridian_2018/G2041-01_1.jpeg,p152_1,0.3006,yes,repaired,The damaged upper section and rusted facade from the old photo have been repaired or removed.,False,720,39,3.19
+aligned,set_3,5c8378b4.jpg,meridian_2018_G2041-01,repaired,data/old_photos/meridian_2018/G2041-01_1.jpeg,p030_2,0.3388,no,cant_tell,"There is only one image provided, so no comparison can be made.",True,734,37,3.21
+aligned,set_2,e94d8d16.jpg,meridian_2018_G2041-02,same,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.3218,no,cant_tell,There is no second image provided for comparison.,True,703,32,3.16
+aligned,set_3,2f0cd99e.jpg,meridian_2018_G2041-02,worse,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.291,no,cant_tell,only one image was provided.,True,703,29,3.09
+aligned,set_3,16a74092.jpg,meridian_2018_G2047-01,same,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.4647,no,cant_tell,There is no second image provided to compare with the original.,True,664,35,3.07
+aligned,set_2,be593e80.jpg,meridian_2018_G2047-01,repaired,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.4895,no,cant_tell,only one image was provided.,True,664,29,3.09
+aligned,set_2,2c3e21e2.jpg,meridian_2018_B2021-01,worse,data/old_photos/meridian_2018/B2021-01_1.jpeg,p032_2,0.2029,no,cant_tell,Only one image was provided to compare.,True,870,31,3.11
+aligned,set_3,e2a4c291.jpg,meridian_2018_B2021-01,repaired,data/old_photos/meridian_2018/B2021-01_1.jpeg,p032_2,0.1952,no,cant_tell,Image 2 is missing from the prompt.,True,870,32,3.18
+aligned,set_2,918597db.jpg,meridian_2018_B3011-01,same,data/old_photos/meridian_2018/B3011-01_1.jpeg,p161_2,0.3617,yes,cant_tell,Only one image is provided for comparison.,True,721,31,3.11
+aligned,set_3,3fd96791.jpg,meridian_2018_B3011-01,worse,data/old_photos/meridian_2018/B3011-01_1.jpeg,p040_2,0.3536,unsure,cant_tell,Only one image was provided in the request.,True,747,33,3.08
+aligned,set_3,65e94d87.jpg,meridian_2018_B2011-02,same,data/old_photos/meridian_2018/B2011-02_3.jpeg,p059_1,0.4347,yes,same,The metal floor grating and brick wall appear identical in both images.,False,726,34,3.15
+aligned,set_2,61cbd4a6.jpg,meridian_2018_B2011-02,repaired,data/old_photos/meridian_2018/B2011-02_3.jpeg,p145_1,0.4175,unsure,cant_tell,There is only one image provided.,True,730,31,3.09
+aligned,set_2,6bf3688b.jpg,meridian_2018_B2031-02,worse,data/old_photos/meridian_2018/B2031-02_1.jpeg,p198_1,0.2762,unsure,cant_tell,Only one image was provided.,True,722,30,3.02
+aligned,set_2,225b7da5.jpg,meridian_2018_B2011-01,same,data/old_photos/meridian_2018/B2011-01_5.jpeg,p155_1,0.2688,no,cant_tell,Only one image was provided.,True,710,29,3.1
+aligned,set_3,20eb0a36.jpg,meridian_2018_B2031-02,repaired,data/old_photos/meridian_2018/B2031-02_1.jpeg,p198_1,0.3548,no,cant_tell,Image 2 is missing from the provided input.,True,722,33,3.1
+aligned,set_3,8668a40e.jpg,meridian_2018_B2011-01,worse,data/old_photos/meridian_2018/B2011-01_5.jpeg,p028_4,0.2598,unsure,cant_tell,Only one image was provided in the prompt.,True,777,33,3.16
+aligned,set_3,2d1c2228.jpg,meridian_2018_G2041-04,same,data/old_photos/meridian_2018/G2041-04_1.jpeg,p204_3,0.3104,unsure,cant_tell,"Only one image was provided, making comparison impossible.",True,809,34,3.19
+aligned,set_2,3c62e536.jpg,meridian_2018_G2041-04,repaired,data/old_photos/meridian_2018/G2041-04_1.jpeg,p135_3,0.2446,unsure,cant_tell,Only one image was provided for analysis.,True,861,32,3.18
+aligned,set_2,5339ad1a.jpg,meridian_2018_G2022-01,worse,data/old_photos/meridian_2018/G2022-01_1.jpeg,p207_4,0.1605,no,cant_tell,There is no second image provided for comparison.,True,703,32,3.13
+aligned,set_3,ee81620e.jpg,meridian_2018_G2022-01,repaired,data/old_photos/meridian_2018/G2022-01_1.jpeg,p207_4,0.1325,no,cant_tell,"The provided image shows a parking lot with cars, but there is no second photo to compare it against.",True,703,44,3.2
+aligned,set_2,0494ca4f.jpg,meridian_2018_G2031-01,same,data/old_photos/meridian_2018/G2031-01_1.jpeg,p207_1,0.2989,unsure,cant_tell,Only one image is provided for comparison.,True,703,32,3.12
+aligned,set_3,3e438e55.jpg,meridian_2018_B3011-03,same,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.2146,yes,worse,"The roof surface shows significantly more visible cracking, staining, and general weathering in the newer photo.",False,729,41,3.19
+aligned,set_3,03b3f335.jpg,meridian_2018_G2031-01,worse,data/old_photos/meridian_2018/G2031-01_1.jpeg,p207_1,0.2946,no,cant_tell,Only one image was provided.,True,703,29,3.11
+aligned,set_2,fee25f4c.jpg,meridian_2018_G2033-01,worse,data/old_photos/meridian_2018/G2033-01_1.jpeg,p160_1,0.3406,unsure,cant_tell,Only one image was provided.,True,708,30,3.07
+aligned,set_2,596e529d.jpg,meridian_2018_B3011-03,repaired,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.2519,yes,repaired,"The roof has been updated with a new, clean white reflective coating.",False,729,36,3.2
+aligned,set_3,9926ee2c.jpg,meridian_2018_G2033-01,repaired,data/old_photos/meridian_2018/G2033-01_1.jpeg,p037_2,0.2665,no,cant_tell,"There is only one image provided, so no comparison can be made.",True,739,37,3.21
+aligned,set_2,c39d4f74.jpg,meridian_2018_B2022-01,same,data/old_photos/meridian_2018/B2022-01_2.jpeg,p030_2,0.2769,no,cant_tell,Only one image was provided.,True,734,29,3.06
+aligned,set_3,f2519feb.jpg,meridian_2018_B2022-01,worse,data/old_photos/meridian_2018/B2022-01_2.jpeg,p030_2,0.2669,no,cant_tell,"Only one image is provided, so a comparison cannot be made.",True,734,36,3.14
+aligned,set_3,5ffd1639.jpg,meridian_2018_G2047-02,same,data/old_photos/meridian_2018/G2047-02_1.jpeg,p146_1,0.5006,no,cant_tell,There is no second photo provided to compare with the original image.,True,727,36,3.12
+aligned,set_2,0d8b15a5.jpg,meridian_2018_G2047-02,repaired,data/old_photos/meridian_2018/G2047-02_1.jpeg,p208_2,0.5168,no,cant_tell,only one image was provided.,True,703,29,3.08
+aligned,set_2,9c2e5604.jpg,meridian_2018_G2041-03,worse,data/old_photos/meridian_2018/G2041-03_1.jpeg,p156_3,0.3845,no,cant_tell,Only one image was provided.,True,708,29,3.03
+aligned,set_2,8d3d86fb.jpg,meridian_2018_G2042-02,same,data/old_photos/meridian_2018/G2042-02_1.jpeg,p030_3,0.4047,no,cant_tell,Only one image was provided.,True,734,29,2.99
+aligned,set_3,8cba64b1.jpg,meridian_2018_G2042-02,worse,data/old_photos/meridian_2018/G2042-02_1.jpeg,p030_3,0.3693,no,cant_tell,Only one image was provided.,True,734,29,3.11
+aligned,set_3,9af86519.jpg,meridian_2018_G2041-03,repaired,data/old_photos/meridian_2018/G2041-03_1.jpeg,p159_2,0.3794,no,cant_tell,Only one image was provided.,True,702,29,3.07
+aligned,set_3,d4aeadb3.jpg,meridian_2018_G2031-02,same,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.2342,unsure,cant_tell,Only one image was provided.,True,754,30,3.14
+aligned,set_2,c7a504dc.jpg,meridian_2018_G2031-02,repaired,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.184,yes,repaired,"The large section of concrete paving has been replaced with new, clean material.",False,754,37,3.22
+aligned,set_2,6f84dafc.jpg,meridian_2018_B2032-01,worse,data/old_photos/meridian_2018/B2032-01_1.jpeg,p120_2,0.3372,no,cant_tell,"Only one image was provided, making a comparison impossible.",True,747,34,3.2
+aligned,set_3,3a2e4f3d.jpg,meridian_2018_B2032-01,repaired,data/old_photos/meridian_2018/B2032-01_1.jpeg,p120_2,0.2537,yes,cant_tell,Only one image was provided to compare.,True,747,31,3.15
+aligned,set_2,7eb10c8a.jpg,meridian_2018_B2013-01,same,data/old_photos/meridian_2018/B2013-01_2.jpeg,p161_1,0.1978,unsure,cant_tell,Only one image is provided.,True,721,30,3.12
+aligned,set_3,36230eed.jpg,meridian_2018_B2013-01,worse,data/old_photos/meridian_2018/B2013-01_2.jpeg,p192_2,0.1788,no,cant_tell,There is no second image provided to compare with the old photo.,True,714,36,3.15
+mild,set_2,94e730e5.jpg,meridian_2018_G2031-01,same,data/old_photos/meridian_2018/G2031-01_1.jpeg,p207_1,0.1875,no,cant_tell,Only one image was provided.,True,703,29,3.03
+hard,set_2,2571a3bb.jpg,meridian_2018_G2031-01,same,data/old_photos/meridian_2018/G2031-01_1.jpeg,p059_2,0.1451,unsure,cant_tell,Only one image was provided.,True,860,30,3.09
+mild,set_2,7d327ee3.jpg,meridian_2018_G2047-02,repaired,data/old_photos/meridian_2018/G2047-02_1.jpeg,p208_2,0.4123,yes,repaired,The playground surface has been updated with new safety surfacing and markings.,False,703,35,3.13
+hard,set_2,b11868fc.jpg,meridian_2018_G2047-02,repaired,data/old_photos/meridian_2018/G2047-02_1.jpeg,p208_2,0.2385,no,cant_tell,"The provided image shows a playground, but no second image was provided for comparison.",True,703,39,3.2
+mild,set_2,03c95195.jpg,meridian_2018_B2011-01,same,data/old_photos/meridian_2018/B2011-01_5.jpeg,p155_1,0.1799,no,cant_tell,Only one image was provided.,True,710,29,3.06
+mild,set_2,d1319a40.jpg,meridian_2018_B2021-01,worse,data/old_photos/meridian_2018/B2021-01_1.jpeg,p200_4,0.1864,unsure,cant_tell,Only one image was provided.,True,722,30,3.07
+mild,set_2,f08cd101.jpg,meridian_2018_G2041-04,repaired,data/old_photos/meridian_2018/G2041-04_1.jpeg,p204_3,0.1871,no,cant_tell,"Only one image was provided, making it impossible to compare with a newer photo.",True,809,39,3.26
+hard,set_2,f5eb93f5.jpg,meridian_2018_B2021-01,worse,data/old_photos/meridian_2018/B2021-01_1.jpeg,p032_2,0.1915,no,cant_tell,Only one image was provided.,True,870,29,3.12
+hard,set_2,1f457baf.jpg,meridian_2018_G2041-04,repaired,data/old_photos/meridian_2018/G2041-04_1.jpeg,p204_3,0.1776,no,cant_tell,Only one image was provided.,True,809,29,3.11
+hard,set_2,846b901f.jpg,meridian_2018_B2011-01,same,data/old_photos/meridian_2018/B2011-01_5.jpeg,p155_1,0.2684,no,cant_tell,Only one image was provided for comparison.,True,710,31,3.12
+mild,set_2,3c48d8a2.jpg,meridian_2018_G2022-01,worse,data/old_photos/meridian_2018/G2022-01_1.jpeg,p145_1,0.1441,no,cant_tell,The user has only provided one image.,True,730,31,3.05
+hard,set_2,176ebab8.jpg,meridian_2018_G2022-01,worse,data/old_photos/meridian_2018/G2022-01_1.jpeg,p030_1,0.1021,no,cant_tell,Only one image is provided.,True,734,29,2.99
+mild,set_2,57a949e3.jpg,meridian_2018_B3011-03,repaired,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.2325,yes,same,The roof surface and surrounding structures remain consistent between photos.,False,729,32,3.05
+hard,set_2,0b14a65c.jpg,meridian_2018_B3011-03,repaired,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.1853,unsure,cant_tell,only one image was provided.,True,729,30,3.08
+hard,set_2,c1337d5f.jpg,meridian_2018_B2011-02,repaired,data/old_photos/meridian_2018/B2011-02_3.jpeg,p206_1,0.2757,no,cant_tell,Only one image is provided for comparison.,True,706,31,3.02
+mild,set_2,a7f88d9e.jpg,meridian_2018_B2011-02,repaired,data/old_photos/meridian_2018/B2011-02_3.jpeg,p145_1,0.3231,no,cant_tell,Only one photo was provided.,True,730,29,2.98
+mild,set_2,c6ad134b.jpg,meridian_2018_B2031-02,worse,data/old_photos/meridian_2018/B2031-02_1.jpeg,p198_1,0.2471,no,cant_tell,No second image was provided for comparison.,True,722,31,3.13
+mild,set_2,2aab56e8.jpg,meridian_2018_B2032-01,worse,data/old_photos/meridian_2018/B2032-01_1.jpeg,p120_2,0.262,yes,worse,The rust on the metal doors has progressed and expanded significantly.,False,747,34,3.06
+hard,set_2,1071097e.jpg,meridian_2018_B2031-02,worse,data/old_photos/meridian_2018/B2031-02_1.jpeg,p198_1,0.2618,yes,repaired,The shattered glass in the double doors has been replaced.,False,722,33,3.15
+mild,set_2,ac4ab6e5.jpg,meridian_2018_G2041-01,worse,data/old_photos/meridian_2018/G2041-01_1.jpeg,p156_1,0.2666,no,cant_tell,Only one image was provided for comparison.,True,708,31,3.12
+hard,set_2,36b9b48f.jpg,meridian_2018_G2041-01,worse,data/old_photos/meridian_2018/G2041-01_1.jpeg,p030_2,0.243,unsure,cant_tell,Only one image has been provided.,True,734,31,3.07
+hard,set_2,46dfce4a.jpg,meridian_2018_B2032-01,worse,data/old_photos/meridian_2018/B2032-01_1.jpeg,p120_2,0.1943,unsure,cant_tell,There is only one image provided.,True,747,31,3.12
+mild,set_2,821059bf.jpg,meridian_2018_B2013-01,same,data/old_photos/meridian_2018/B2013-01_2.jpeg,p192_1,0.1806,no,cant_tell,There is only one image provided.,True,714,30,3.13
+hard,set_2,47b8c6f5.jpg,meridian_2018_B2013-01,same,data/old_photos/meridian_2018/B2013-01_2.jpeg,p192_1,0.1768,yes,same,The fire department connection (FDC) appears unchanged in the newer photo.,False,714,36,3.12
+mild,set_2,eb5296f8.jpg,meridian_2018_G2042-02,same,data/old_photos/meridian_2018/G2042-02_1.jpeg,p137_1,0.3031,no,cant_tell,only one image was provided.,True,725,29,3.1
+hard,set_2,44c2428c.jpg,meridian_2018_G2042-02,same,data/old_photos/meridian_2018/G2042-02_1.jpeg,p137_1,0.2926,unsure,cant_tell,There is no second image provided to compare with the original photo.,True,725,37,3.11
+mild,set_2,055f1fd9.jpg,meridian_2018_B3011-01,same,data/old_photos/meridian_2018/B3011-01_1.jpeg,p161_2,0.3227,yes,cant_tell,"Only one image is provided, making it impossible to perform a comparison.",True,721,37,3.15
+hard,set_2,4c66159d.jpg,meridian_2018_B3011-01,same,data/old_photos/meridian_2018/B3011-01_1.jpeg,p040_2,0.2372,no,cant_tell,only one image was provided.,True,747,29,3.04
+mild,set_2,9ecd5508.jpg,meridian_2018_B2031-01,same,data/old_photos/meridian_2018/B2031-01_1.jpeg,p120_1,0.2211,no,cant_tell,There is no second image provided to compare with the old photo.,True,747,36,3.1
+hard,set_2,26b24ac5.jpg,meridian_2018_B2031-01,same,data/old_photos/meridian_2018/B2031-01_1.jpeg,p037_2,0.2457,unsure,cant_tell,Only one image was provided.,True,739,30,3.1
+mild,set_2,5c73520b.jpg,meridian_2018_G2041-03,worse,data/old_photos/meridian_2018/G2041-03_1.jpeg,p031_1,0.3095,no,cant_tell,"Only one photo was provided, making a comparison impossible.",True,730,34,3.18
+hard,set_2,249e7d2a.jpg,meridian_2018_G2041-03,worse,data/old_photos/meridian_2018/G2041-03_1.jpeg,p159_2,0.3163,unsure,cant_tell,Only one image is provided.,True,702,30,3.0
+mild,set_2,a0cca739.jpg,meridian_2018_G2042-01,same,data/old_photos/meridian_2018/G2042-01_1.jpeg,p029_1,0.182,no,cant_tell,Only one image is provided for comparison.,True,716,31,3.09
+mild,set_2,7ccc1c4d.jpg,meridian_2018_G2047-01,repaired,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.3812,unsure,cant_tell,There is no second image provided for comparison.,True,664,33,3.06
+hard,set_2,aa402e24.jpg,meridian_2018_G2047-01,repaired,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.4157,unsure,cant_tell,Only one image was provided.,True,664,30,3.11
+hard,set_2,9ca248a9.jpg,meridian_2018_G2042-01,same,data/old_photos/meridian_2018/G2042-01_1.jpeg,p207_4,0.159,unsure,cant_tell,There is no second image provided for comparison.,True,703,33,3.08
+mild,set_2,6c5fbee1.jpg,meridian_2018_B2011-03,worse,data/old_photos/meridian_2018/B2011-03_2.jpeg,p156_3,0.226,unsure,cant_tell,Only one photo is provided in the request.,True,708,33,3.12
+hard,set_2,48f825ea.jpg,meridian_2018_B2011-03,worse,data/old_photos/meridian_2018/B2011-03_2.jpeg,p031_1,0.1303,unsure,cant_tell,Only one image was provided in the prompt.,True,730,33,3.06
+mild,set_2,eeffb62d.jpg,meridian_2018_B2022-01,same,data/old_photos/meridian_2018/B2022-01_2.jpeg,p156_3,0.2166,yes,cant_tell,"Only one photo is provided, so no comparison can be made.",True,708,36,3.16
+hard,set_2,314c0ba9.jpg,meridian_2018_B2022-01,same,data/old_photos/meridian_2018/B2022-01_2.jpeg,p031_1,0.2082,no,cant_tell,The provided prompt is missing the second image required for comparison.,True,730,35,3.15
+mild,set_2,32a7ee30.jpg,meridian_2018_G2031-02,repaired,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.1454,no,cant_tell,Only one image was provided for comparison.,True,754,31,3.12
+mild,set_2,daa18a28.jpg,meridian_2018_B2021-02,repaired,data/old_photos/meridian_2018/B2021-02_3.jpeg,p154_4,0.2459,no,cant_tell,only one image was provided.,True,707,29,3.02
+hard,set_2,cd76a56d.jpg,meridian_2018_G2031-02,repaired,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.1676,yes,repaired,"The damaged concrete sections have been replaced with new, smooth concrete pads.",False,754,36,3.22
+hard,set_2,8905b3fb.jpg,meridian_2018_B2021-02,repaired,data/old_photos/meridian_2018/B2021-02_3.jpeg,p200_4,0.2363,no,cant_tell,Only one image has been provided.,True,722,30,3.08
+hard,set_2,f757220c.jpg,meridian_2018_B3011-02,worse,data/old_photos/meridian_2018/B3011-02_1.jpeg,p051_1,0.1052,no,cant_tell,only one image is provided.,True,731,29,3.04
+mild,set_2,151bf9f9.jpg,meridian_2018_B3011-02,worse,data/old_photos/meridian_2018/B3011-02_1.jpeg,p051_1,0.0815,yes,worse,There are significant puddles of water and visible debris on the roof surface.,False,731,37,3.2
+mild,set_2,5df05462.jpg,meridian_2018_B2021-03,repaired,data/old_photos/meridian_2018/B2021-03_1.jpeg,p029_1,0.3201,unsure,cant_tell,Only one image was provided.,True,716,30,3.1
+hard,set_2,38a36895.jpg,meridian_2018_B2021-03,repaired,data/old_photos/meridian_2018/B2021-03_1.jpeg,p155_2,0.2547,no,cant_tell,Only one image was provided.,True,710,29,3.02
+mild,set_2,506be5f5.jpg,meridian_2018_G2041-02,same,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.2965,unsure,cant_tell,Only one image was provided.,True,703,30,3.12
+mild,set_2,847bf1e3.jpg,meridian_2018_G2033-01,worse,data/old_photos/meridian_2018/G2033-01_1.jpeg,p160_1,0.2737,no,cant_tell,Only one image was provided for comparison.,True,708,31,3.02
+hard,set_2,e9adfd7a.jpg,meridian_2018_G2041-02,same,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.2745,no,cant_tell,"The user provided only one image, so a comparison is not possible.",True,703,37,3.17
+hard,set_2,14e4da99.jpg,meridian_2018_G2033-01,worse,data/old_photos/meridian_2018/G2033-01_1.jpeg,p160_1,0.2649,unsure,cant_tell,Only one image is provided.,True,708,30,2.98
+mild,set_3,3f003607.jpg,meridian_2018_B2021-03,same,data/old_photos/meridian_2018/B2021-03_1.jpeg,p158_4,0.3538,no,cant_tell,The user provided only one image and no second image to compare it to.,True,706,38,3.08
+mild,set_3,6b628116.jpg,meridian_2018_G2031-01,worse,data/old_photos/meridian_2018/G2031-01_1.jpeg,p207_1,0.1895,no,cant_tell,Only one image was provided for comparison.,True,703,31,3.07
+hard,set_3,9d829839.jpg,meridian_2018_B2021-03,same,data/old_photos/meridian_2018/B2021-03_1.jpeg,p035_2,0.2887,no,cant_tell,Only one image was provided for comparison.,True,729,31,3.02
+hard,set_3,bba92cdc.jpg,meridian_2018_G2031-01,worse,data/old_photos/meridian_2018/G2031-01_1.jpeg,p059_2,0.18,no,cant_tell,There is only one image provided.,True,860,30,3.13
+mild,set_3,f12ff608.jpg,meridian_2018_G2047-01,same,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.4179,no,cant_tell,There is no second photo provided for comparison.,True,664,32,3.14
+hard,set_3,fe1d259e.jpg,meridian_2018_G2047-01,same,data/old_photos/meridian_2018/G2047-01_1.jpeg,p209_1,0.4337,no,cant_tell,Only one image was provided.,True,664,29,3.0
+mild,set_3,53f3b049.jpg,meridian_2018_B2031-02,repaired,data/old_photos/meridian_2018/B2031-02_1.jpeg,p120_1,0.2837,no,cant_tell,Only one image was provided for comparison.,True,747,31,3.06
+hard,set_3,4cf4fd53.jpg,meridian_2018_B2031-02,repaired,data/old_photos/meridian_2018/B2031-02_1.jpeg,p120_1,0.3449,yes,same,The flood lights on the building facade appear identical in both images.,False,747,34,3.12
+mild,set_3,cdfbef96.jpg,meridian_2018_G2041-04,same,data/old_photos/meridian_2018/G2041-04_1.jpeg,p135_3,0.275,no,cant_tell,"Only one image was provided, making a comparison impossible.",True,861,34,3.22
+hard,set_3,a40e14f2.jpg,meridian_2018_G2041-04,same,data/old_photos/meridian_2018/G2041-04_1.jpeg,p204_3,0.2432,unsure,cant_tell,Only one image is provided.,True,809,30,3.13
+mild,set_3,7fb64ea1.jpg,meridian_2018_G2041-02,worse,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.2433,no,cant_tell,only one image was provided.,True,703,29,3.09
+mild,set_3,2dc1e33d.jpg,meridian_2018_B2013-01,worse,data/old_photos/meridian_2018/B2013-01_2.jpeg,p181_1,0.1553,unsure,cant_tell,Only one image is provided in the prompt.,True,801,33,3.11
+hard,set_3,263ca7d9.jpg,meridian_2018_B2013-01,worse,data/old_photos/meridian_2018/B2013-01_2.jpeg,p108_2,0.144,no,cant_tell,Only one image was provided.,True,770,29,3.08
+mild,set_3,777a447a.jpg,meridian_2018_B2032-01,repaired,data/old_photos/meridian_2018/B2032-01_1.jpeg,p198_2,0.1951,unsure,cant_tell,Only one image was provided.,True,722,30,3.06
+hard,set_3,5e852619.jpg,meridian_2018_B2032-01,repaired,data/old_photos/meridian_2018/B2032-01_1.jpeg,p120_2,0.2187,no,cant_tell,Only one image was provided.,True,747,29,3.11
+hard,set_3,dd81de3d.jpg,meridian_2018_B3011-03,same,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.1839,yes,cant_tell,Image 2 is missing from the prompt.,True,729,32,3.05
+hard,set_3,91ab653b.jpg,meridian_2018_G2041-02,worse,data/old_photos/meridian_2018/G2041-02_1.jpeg,p208_2,0.2172,no,cant_tell,"The user has only provided one image, so a comparison is impossible.",True,703,37,3.17
+mild,set_3,3bfac06c.jpg,meridian_2018_B3011-03,same,data/old_photos/meridian_2018/B3011-03_1.jpeg,p041_1,0.1822,yes,repaired,The flat roof surface appears noticeably cleaner and brighter in the new photo.,False,729,36,3.19
+mild,set_3,9859cc24.jpg,meridian_2018_B3011-01,worse,data/old_photos/meridian_2018/B3011-01_1.jpeg,p161_2,0.3577,unsure,cant_tell,Only one image has been provided.,True,721,31,3.15
+hard,set_3,642a317b.jpg,meridian_2018_B3011-01,worse,data/old_photos/meridian_2018/B3011-01_1.jpeg,p040_2,0.2746,no,cant_tell,Only one image was provided in the request.,True,747,32,3.17
+mild,set_3,205c26df.jpg,meridian_2018_G2041-01,repaired,data/old_photos/meridian_2018/G2041-01_1.jpeg,p156_1,0.2607,no,cant_tell,Image 2 is missing.,True,708,29,2.99
+hard,set_3,720363e6.jpg,meridian_2018_G2041-01,repaired,data/old_photos/meridian_2018/G2041-01_1.jpeg,p030_2,0.2453,no,cant_tell,Only one image is provided.,True,734,29,3.09
+hard,set_3,f8dd7d49.jpg,meridian_2018_B2011-02,same,data/old_photos/meridian_2018/B2011-02_3.jpeg,p206_1,0.2985,unsure,cant_tell,Only one image was provided.,True,706,30,3.05
+hard,set_3,5ce932ed.jpg,meridian_2018_G2047-02,same,data/old_photos/meridian_2018/G2047-02_1.jpeg,p208_2,0.195,unsure,cant_tell,Only one image is provided for comparison.,True,703,32,3.12
+mild,set_3,c0d4bafe.jpg,meridian_2018_B2011-02,same,data/old_photos/meridian_2018/B2011-02_3.jpeg,p145_1,0.3331,unsure,cant_tell,Only one image was provided.,True,730,30,3.05
+mild,set_3,10128af6.jpg,meridian_2018_B2031-01,worse,data/old_photos/meridian_2018/B2031-01_1.jpeg,p055_1,0.2316,unsure,cant_tell,There is only one image provided for comparison.,True,861,33,3.16
+mild,set_3,c6276b84.jpg,meridian_2018_G2047-02,same,data/old_photos/meridian_2018/G2047-02_1.jpeg,p146_1,0.3301,no,cant_tell,There is no second photo provided for comparison.,True,727,32,3.03
+hard,set_3,4183efd4.jpg,meridian_2018_B2031-01,worse,data/old_photos/meridian_2018/B2031-01_1.jpeg,p055_1,0.2218,no,cant_tell,There is only one image provided.,True,861,30,3.12
+mild,set_3,2c1720b0.jpg,meridian_2018_B2011-01,worse,data/old_photos/meridian_2018/B2011-01_5.jpeg,p158_3,0.1836,unsure,cant_tell,Only one image was provided to compare.,True,706,32,3.16
+hard,set_3,bc08a444.jpg,meridian_2018_B2011-01,worse,data/old_photos/meridian_2018/B2011-01_5.jpeg,p155_1,0.1901,unsure,cant_tell,Only one image was provided for the assessment.,True,710,33,3.04
+mild,set_3,4a23353e.jpg,meridian_2018_G2042-02,worse,data/old_photos/meridian_2018/G2042-02_1.jpeg,p156_2,0.2995,yes,cant_tell,only one image was provided.,True,708,29,3.05
+mild,set_3,a0735b01.jpg,meridian_2018_G2033-01,repaired,data/old_photos/meridian_2018/G2033-01_1.jpeg,p160_1,0.2595,unsure,cant_tell,only one image was provided.,True,708,30,3.03
+hard,set_3,72c1f185.jpg,meridian_2018_G2033-01,repaired,data/old_photos/meridian_2018/G2033-01_1.jpeg,p160_1,0.1879,unsure,cant_tell,only one image is provided.,True,708,30,3.03
+mild,set_3,d05be9c2.jpg,meridian_2018_G2041-03,repaired,data/old_photos/meridian_2018/G2041-03_1.jpeg,p156_3,0.3074,no,cant_tell,Only one image was provided.,True,708,29,3.08
+hard,set_3,e40f8602.jpg,meridian_2018_G2042-02,worse,data/old_photos/meridian_2018/G2042-02_1.jpeg,p156_2,0.2353,no,cant_tell,only one image was provided.,True,708,29,3.03
+hard,set_3,dcd83601.jpg,meridian_2018_G2041-03,repaired,data/old_photos/meridian_2018/G2041-03_1.jpeg,p159_2,0.2557,unsure,cant_tell,The user provided only one image and no second image to compare it with.,True,702,39,3.15
+hard,set_3,093bedf1.jpg,meridian_2018_G2042-01,worse,data/old_photos/meridian_2018/G2042-01_1.jpeg,p051_1,0.1621,no,cant_tell,Only one image has been provided.,True,731,30,3.0
+mild,set_3,639000c4.jpg,meridian_2018_G2042-01,worse,data/old_photos/meridian_2018/G2042-01_1.jpeg,p029_1,0.1635,unsure,cant_tell,Only one photo is provided in the request.,True,716,33,3.07
+mild,set_3,41dae7e4.jpg,meridian_2018_B2021-02,same,data/old_photos/meridian_2018/B2021-02_3.jpeg,p200_4,0.2927,no,cant_tell,only one image is provided.,True,722,29,3.05
+hard,set_3,40d39bc7.jpg,meridian_2018_B2021-02,same,data/old_photos/meridian_2018/B2021-02_3.jpeg,p125_2,0.2566,unsure,cant_tell,"Only one image was provided, making a comparison impossible.",True,757,35,3.1
+hard,set_3,95b20b36.jpg,meridian_2018_G2031-02,same,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.2071,unsure,cant_tell,Only one image was provided for comparison.,True,754,32,3.15
+mild,set_3,fda77bd2.jpg,meridian_2018_G2031-02,same,data/old_photos/meridian_2018/G2031-02_3.jpeg,p136_1,0.1766,unsure,cant_tell,Only one image was provided in the request.,True,754,33,3.16
+mild,set_3,ae35070e.jpg,meridian_2018_B2021-01,repaired,data/old_photos/meridian_2018/B2021-01_1.jpeg,p200_4,0.1896,yes,same,The image provided is the only photo; no second photo is available for comparison.,False,722,37,3.2
+hard,set_3,b16660f3.jpg,meridian_2018_B2021-01,repaired,data/old_photos/meridian_2018/B2021-01_1.jpeg,p157_1,0.1982,unsure,cant_tell,Only one image was provided.,True,699,30,3.1
+mild,set_3,f74fb911.jpg,meridian_2018_B2011-03,repaired,data/old_photos/meridian_2018/B2011-03_2.jpeg,p031_1,0.216,yes,same,The building exterior remains in the same condition and appearance.,False,730,32,3.06
+hard,set_3,b72c2318.jpg,meridian_2018_B2011-03,repaired,data/old_photos/meridian_2018/B2011-03_2.jpeg,p031_1,0.2664,no,cant_tell,"Only one image was provided, making a comparison impossible.",True,730,34,3.16
+hard,set_3,27e363e7.jpg,meridian_2018_G2022-01,repaired,data/old_photos/meridian_2018/G2022-01_1.jpeg,p145_1,0.1344,no,cant_tell,Only one image was provided.,True,730,29,3.11
+mild,set_3,ba561f26.jpg,meridian_2018_B2022-01,worse,data/old_photos/meridian_2018/B2022-01_2.jpeg,p207_3,0.2071,no,cant_tell,Only one image has been provided for comparison.,True,703,32,3.06
+mild,set_3,abbb856b.jpg,meridian_2018_G2022-01,repaired,data/old_photos/meridian_2018/G2022-01_1.jpeg,p207_4,0.1204,no,cant_tell,"The provided image does not show a fence, mechanical screening, or a new retaining wall as described in the text.",True,703,46,3.32
+hard,set_3,ec270f2b.jpg,meridian_2018_B2022-01,worse,data/old_photos/meridian_2018/B2022-01_2.jpeg,p207_3,0.1815,no,cant_tell,Only one image was provided.,True,703,29,2.97
+mild,set_3,ef504e31.jpg,meridian_2018_B3011-02,repaired,data/old_photos/meridian_2018/B3011-02_1.jpeg,p181_2,0.0996,no,cant_tell,Image 2 was not provided for comparison.,True,801,32,3.07
+hard,set_3,db4641e5.jpg,meridian_2018_B3011-02,repaired,data/old_photos/meridian_2018/B3011-02_1.jpeg,p061_1,0.0778,no,cant_tell,The old photo shows an indoor floor while the new photo shows an outdoor roof.,True,715,39,3.22
