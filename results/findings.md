@@ -1,0 +1,53 @@
+# Re-Walk research findings
+
+One running record of the useful numbers, newest first. Each line points to where the full result lives: `plan.md` ("… done" sections) and `results/<test>/summary.md`. Add a line whenever a test or check finishes.
+
+**Test photos.** These are AI-edited copies of report photos, unless a line says otherwise. Meridian is 26 items. Dallas is 25 photos × 5 categories. "mild+hard" is the 108 scored mild and hard photos of Meridian (set_2 and set_3).
+
+## Data and test photos
+
+| Date | Finding | Numbers | Source |
+|---|---|---|---|
+| 2026-12-01 | Dallas set made | 125 images (25 photos × same, minor, moderate, severe, repaired). `gpt-image-1.5`, high fidelity, about 6,500 tokens in and 1,900 out per image, about $13.84 in all (price not confirmed). 29 of 72 report photos were usable. | `data/test_set_dallas/` |
+| 2026-12-01 | Every Dallas report photo already shows a named deficiency, so "repaired" is a fair test there | on Meridian, "repaired" was fair for 5 of 26 items (11 had no visible damage, 10 were doubtful) | `data/report_context.md`, `data/report_context_dallas.csv` |
+| 2026-12-01 | Minor damage edits come out too subtle | Meridian: 3 of 5 samples invisible to a person. Dallas: 2 of 5 nearly identical to "same", so the wording was strengthened | plan.md "Lessons for making AI-edited test photos" |
+| 2026-12-01 | The AI "same" edit is a re-draw, not a copy (pavers move, signs vanish) | verdict tests no longer score "same" | plan.md "Severity photo set" |
+| 2026-12-01 | Mild and hard test photos have blur added in code | hard is left out of verdict tests | `scripts/make_capture_variations.py` |
+| 2026-12-01 | The Meridian PDF holds almost no condition text | 1 of 26 items has assessor comments; there is no narrative | `data/report_context.md` |
+
+## Matching (step 3 embedder, step 4 picker)
+
+| Date | Finding | Numbers | Source |
+|---|---|---|---|
+| 2026-12-01 | **Default: MegaLoc #1 with cutoff 0.18** (the user's choice). The LightGlue and VLM pickers were removed from the app (code kept). | 0.18: 105/108 mild+hard; with distractors, 1 of 6 decoys and 3 of 40 new negatives matched; 0 on Meridian alone | plan.md "Test 1f: done" |
+| 2026-12-01 | Test 1f: a cutoff set with negatives that can't find their own report | 0.2011 → 104/108 (96.3%, 89.5–100); 0.1889 → 105/108; 0.2801 → 97/108; Luna 102/108 | `results/test1f/` |
+| 2026-12-01 | MegaLoc's #1 is the right photo for every real mild+hard photo | 104/104, so the picker only has to decide "match or no match" | plan.md "Test 1e: done" |
+| 2026-12-01 | Test 1b: harder gallery (+701 photos from 8 other reports) | top-1 MegaLoc 104, DINOv2 87, SigLIP 2 84, CLIP 67 (of 104); AUROC 0.984 / 0.916 / 0.453 / 0.589 | `results/test1b/` |
+| 2026-12-01 | Test 1b pickers on MegaLoc's top 5 | first choice 97/108 (cutoff 0.2801), Luna 102, LightGlue 71, Qwen 0 (it answered the image number) | `results/test1b/` |
+| 2026-12-01 | Speed and memory (per query photo) | MegaLoc 0.02 s, 1.2 GB; LightGlue 0.23 s, 3.0 GB; Luna picker 3.5 s, $0.00027 | plan.md "Test 1b: done" |
+| 2026-11-30 | Test 1 (Meridian only) | MegaLoc first choice 105/108 at 0.1889; LightGlue lost (wrong photos up to 24 inliers, right ones as low as 11) | `results/test1/` |
+
+## Local VLMs as picker (Tests 1c–1e)
+
+| Date | Finding | Numbers | Source |
+|---|---|---|---|
+| 2026-12-01 | Thinking on (1e) | Gemma 12B 59/108 (1d without thinking: 58); Qwen 4B not run on all photos (about 3.3 h); 14–84 s per call | `results/test1e/` |
+| 2026-12-01 | Letters A–E (1d) | Qwen 4B 4/20, Gemma 12B 11/20 and then 58/108; Gemma answers "A" about half the time | `results/test1d/` |
+| 2026-12-01 | Ollama bug: Gemma 4 (0.40.18) loses images | several images in one message → it sees one; a small image before a large one → both read as the large one | plan.md "Test 1d: done", "Test 1e: done" |
+
+## Verdicts (step 6)
+
+| Date | Finding | Numbers | Source |
+|---|---|---|---|
+| 2026-12-01 | New verdict prompt (system message, photo labels, item rating and description, "look closely", reason first) on 5 Meridian items, Luna | minor 4/5, moderate 5/5, severe 5/5, repaired 3/5 (old prompt: 2, 5, 5, 3). More false "worse" on same (2 of 5). | `runs/severity_luna/answers2.json` |
+| 2026-12-01 | Same, Qwen 4B with thinking | 14/27; lost an image once; swapped old and new twice | `runs/severity_luna/answers2.json` |
+| 2026-12-01 | Revised generic prompt, Qwen 4B with thinking, 10 aligned+mild pairs × 3 runs | 8, 9, 9 of 10 (old prompt 6, 6, 3; Luna 9, 10, 10); 9 of 10 pairs answered the same in all 3 runs | `runs/prompt_check/answers2.json` |
+| 2026-12-01 | Repairs are the weak spot for every model | the misses are mostly refreshes (repaint, resurfacing) read as "same"; "ignore colour and light" makes it worse | `runs/severity_luna/` |
+| 2026-12-01 | Local verdicts, thinking off (Test 2 rules) | Qwen 4B 34.5%, Gemma 12B 6.5% (it lost an image), Luna 79.4%, always "same" 33.8% | `results/test2_*` |
+| 2026-11-30 | Test 2, Luna, 3 runs, 9 sets | verdict 79.4%; same 88.0%, worse 93.4%, repaired 56.7%; all 3 runs agree 88.3%; wrong photo noticed 34.6%; $0.0057 and about 111 s per 26-item report | `results/test2/` |
+
+## App
+
+| Date | Finding | Numbers | Source |
+|---|---|---|---|
+| 2026-12-01 | Updated PDF | Meridian, 24 approved photos at 52 places: 10.5 MB (original 7.7 MB); no pixel changed outside the photo areas | plan.md "Report page round 2: done" |
