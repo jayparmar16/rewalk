@@ -774,6 +774,32 @@ Differences in sharpness, light, colour or angle are not changes to the item. Bu
 - **Cost cap:** about 400 Luna calls at about 1,400 in and up to about 1,500 out each, so at most about $0.40; the harness stops if Luna's spend passes $1.00.
 - **Results:** `results/test3/` (`summary.md`, `per_pair.csv`); answers cached in `runs/test3_cache/<model>/run_<n>.json`, so a re-run makes no calls. One line goes into `results/findings.md`.
 
+### Test 3b rules: a describe-then-compare verdict prompt for Luna (fixed before running, 2026-12-01)
+
+Why: in Test 3 Luna (high reasoning) got 79/100. Its misses were mostly minor and moderate damage answered "same", with reasons that compare the new photo with the report's text ("consistent with the condition described") rather than with the old photo. The user approved a prompt built on published practice for image comparison (describe each image, then list differences; name the roles; compare amounts; full image detail). These rules are not changed after the results are in.
+
+- **Pairs and scoring:** as Test 3 (the same 100 pairs, the same expected answers, the same baselines). Also, **as a check only (not scored)**, the 25 "same" photos, to see whether the prompt raises false "worse" answers.
+- **Model:** Luna, `reasoning_effort: high`, **1 run** (the user's choice; 3 runs only if it helps and the user says so).
+- **Images:** Photo 1 (the report photo) is enlarged to Photo 2's size (Lanczos) before sending; both are sent with `detail: "high"`. Labels `Photo 1 (old):` and `Photo 2 (new):`, one image per label.
+- **Prompt (fixed):**
+  - System: "You are a building condition assessor comparing two photos of the same spot taken years apart. Photo 1 (OLD) is from the earlier report and may be smaller, blurrier or faded. Photo 2 (NEW) is from a recent visit."
+  - User: "What the old report said about Photo 1: {system}; {deficiency}; {recommendation}
+This text describes Photo 1 only. Do not answer from it; answer from what differs between the two photos.
+
+Work in this order:
+1. Same item? Use the fixed things around it. The camera may have moved.
+2. Photo 1: describe the item's damage: what it is, where, and how much of the item it covers.
+3. Photo 2: describe the same, in the same way. Scan the item part by part.
+4. Differences: list every difference in the damage. New damage, damage that has grown (bigger, longer, wider, more of it), or damage that is gone, filled, patched or replaced. Compare how much damage there is, not only whether it is there: damage that was already there can still get worse. Ignore differences in sharpness, light, colour, angle or framing.
+5. Verdict:
+   - worse: any damage is new or has grown, even a little.
+   - repaired: damage from Photo 1 is gone, filled, patched, replaced or refinished.
+   - same: you found no difference in the damage.
+   - cant_tell: not the same item, or the item can't be seen."
+  - Schema (strict, in this order): `photo1_damage`, `photo2_damage`, `differences` (strings), `same_item`, `verdict`.
+- **Cost:** about 125 calls, under $0.10; the harness stops at $1.00.
+- **Results:** `results/test3b/` (`summary.md`, `per_pair.csv`); cache `runs/test3_cache/luna_high_v2/`.
+
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
 Why: the report page lists cards worst first, so a user can't follow the PDF, can't see where a photo sits on its page, and has no way to get the finished document. The user asked for: walk the report page by page; show which photo is the reference and which is the new one; an Approve button that shows "Approved"; once the report is gone through, a button that makes the same PCA PDF with the new photos in the places of the old ones.

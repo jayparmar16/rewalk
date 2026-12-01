@@ -112,7 +112,8 @@ def ask_json(prompt, images, schema, labels=None, examples=None, system=None):
     REWALK_VLM_NUM_CTX overrides the context size. REWALK_VLM_THINK=1 turns thinking on (local only; `_usage` then has thinking_chars).
     `examples` (local only): earlier turns {"role", "content", optional "images"} sent before the real messages.
     `system` (optional): a system message sent first; without it the request is unchanged.
-    REWALK_VLM_REASONING (Azure only; e.g. "high") sends `reasoning_effort`; unset sends nothing (the model's default)."""
+    REWALK_VLM_REASONING (Azure only; e.g. "high") sends `reasoning_effort`; unset sends nothing (the model's default).
+    REWALK_VLM_DETAIL (Azure, labelled images only; e.g. "high") sets each image's `detail`; unset sends nothing."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
@@ -126,7 +127,8 @@ def ask_json(prompt, images, schema, labels=None, examples=None, system=None):
         _client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/",
                          api_key=os.environ["AZURE_OPENAI_CHAT_API_KEY"], max_retries=MAX_RETRIES)
     if labels:  # [label, image, label, image, ..., prompt] in one message
-        content = [part for lab, im in zip(labels, images) for part in ({"type": "text", "text": lab}, {"type": "image_url", "image_url": {"url": data_url(im)}})]
+        detail = {"detail": os.environ["REWALK_VLM_DETAIL"]} if os.environ.get("REWALK_VLM_DETAIL") else {}  # unset: the API's default (auto)
+        content = [part for lab, im in zip(labels, images) for part in ({"type": "text", "text": lab}, {"type": "image_url", "image_url": {"url": data_url(im), **detail}})]
         content.append({"type": "text", "text": prompt})
     else:
         content = [{"type": "text", "text": prompt}]
