@@ -182,3 +182,30 @@ def test_build_refuses_to_write_elsewhere(tmp_path):
     ts.ROOT, ts.OUT = tmp_path, tmp_path / "somewhere_else"
     with pytest.raises(AssertionError):
         ts.build()
+
+
+def test_test1f_only_when_results_exist_and_lists_the_negatives(tmp_path):
+    fake_repo(tmp_path)
+    ts.build(tmp_path)
+    site = tmp_path / "runs" / "test_site"
+    assert not (site / "test1f.html").exists() and "test1f.html" not in (site / "index.html").read_text(encoding="utf-8")
+    d = tmp_path / "results" / "test1f"
+    d.mkdir(parents=True)
+    (d / "summary.md").write_text(
+        "# Test 1f results\n\n## Three cutoffs, Meridian + distractors (decides)\n\n"
+        "| cutoff | right on 108 mild+hard (95% interval) | right on all 162 | decoys matched (of 6) | new negatives matched (of 40) |\n|---|---|---|---|---|\n"
+        "| 0.1889 (the app now) | 105/108 (97.2%); 91.2 to 100.0 | 158/162 (97.5%) | 1 of 6 | 3 of 40 |\n"
+        "| 0.2801 (Test 1b) | 97/108 (89.8%); 80.2 to 97.1 | 150/162 (92.6%) | 0 of 6 | 0 of 40 |\n"
+        "| 0.2011 (new, distractor gallery) | 104/108 (96.3%); 89.5 to 100.0 | 158/162 (97.5%) | 0 of 6 | 1 of 40 |\n"
+        "| Luna (Test 1b, gpt-6-luna) | 102/108 (94.4%); 89.2 to 98.3 | 153/162 (94.4%) | 4 of 6 | - |\n\n"
+        "## The app's cutoff (decides)\n\n| cutoff | right on 162 | new negatives right (of 40) | total (of 202) |\n|---|---|---|---|\n"
+        "| 0.1889 (the app now) | 158 | 37 | 195 |\n| 0.2011 (new, distractor gallery) | 158 | 39 | 197 |\n", encoding="utf-8")
+    base = {"own_report": "mpd4d_2014", "own_report_photos_left_out": "120", "dist_top1": "barrett_2021/p007_3", "t1b_dist_top1": "", "t1b_dist_score": ""}
+    write_csv(d / "negatives.csv", [{"set": "cal", "photo": "data/old_photos/mpd4d_2014/a.jpeg", "dist_score": "0.2664", "dist_matched_app": "True", "dist_matched_t1b": "False", "dist_matched_new": "True", **base},
+                                    {"set": "new", "photo": "data/old_photos/mpd4d_2014/b.jpeg", "dist_score": "0.1000", "dist_matched_app": "False", "dist_matched_t1b": "False", "dist_matched_new": "False", **base}])
+    ts.build(tmp_path)
+    page = (site / "test1f.html").read_text(encoding="utf-8")
+    assert "test1f.html" in (site / "index.html").read_text(encoding="utf-8")
+    assert page.count('<tr class="row"') == 2 and "0.2011: matched" in page and "0.2011: rejected" in page  # the cal negative is matched at 0.2011, the new one is not
+    assert "&quot;new&quot;: 0" in page and "&quot;new&quot;: 1" in page  # data-res: right = rejected
+    assert "Cutoff 0.2011 wins 197 to 195" in (site / "index.html").read_text(encoding="utf-8") and "Luna (Test 1b)" in page

@@ -211,3 +211,15 @@ uv run python scripts/test1e.py --fit                   # only the fit check and
 
 - Results: `results/test1e/` (`summary.md`, `picker_step1.csv`, `verdict_step1.csv`, `per_photo.csv`). Caches (gitignored): `runs/test1e_cache/`; a cache made with other settings or messages must be removed first.
 - New in `rewalk/llm.py` (local models only; without these options the requests are unchanged): `llm.local_model(model, think=True)` (or `REWALK_VLM_THINK=1`) turns thinking on and adds `thinking_chars` to `_usage`; `llm.ask_json(..., examples=[{"role", "content", "images"}])` sends earlier turns before the real messages; `llm.ContextFull` is raised when Ollama stops with `done_reason: "length"` (the context ran out). `REWALK_VLM_NUM_CTX` still sets the context size (Test 1e uses 32768).
+
+## Test 1f
+
+Test 1f looks for a fairer "no match" cutoff for MegaLoc's #1 (the first choice). In Test 1b the cutoff rose to 0.2801 because most of the 20 "no match" examples (negatives) come from the same PDFs as the distractors, so a negative often found another photo of its own building. Test 1f matches each negative **without the photos of its own report**, sets the cutoff again with the Test 1 rule, and checks it on 40 new negatives that set no cutoff. Rules and results: `plan.md` ("Test 1f rules", "Test 1f: done"). Short version: on the distractor gallery the cutoff falls from 0.2801 to **0.2011** and the first choice gets 104 of 108 mild and hard photos right (96.3%; Test 1b's first choice 97, Luna 102). By the rule's count (the 162 scored photos plus the 40 new negatives) 0.2011 gets 197 of 202 and the app's 0.1889 gets 195, so the app's cutoff should change to 0.2011 (a separate commit, not part of this test). The margin is small. On the Meridian gallery alone the cutoff stays 0.1889.
+
+```
+uv run python scripts/test1f.py     # no API call, no Ollama
+```
+
+- It writes to `results/test1f/`: `summary.md` (all the tables, including the check that the code reproduces Test 1b), `negatives.csv` (the 20 + 40 negatives, with their #1, score and matched or rejected at each cutoff), `scored.csv`, `calibration.csv`, `new_negatives.txt` and `matched_negatives.png` (a contact sheet of the matched negatives, each next to its #1).
+- Test 1b's MegaLoc vectors are reused; the 40 new negatives are embedded once (GPU) into `runs/test1f_cache/` (gitignored). With the cache in place the command embeds nothing and writes identical files.
+- Tests: `tests/test_test1f.py` (own report left out, the new negatives, the cutoff rule, the decision rule). `scripts/test1.py` got a small `negative_pool()` (same 20 negatives as before).

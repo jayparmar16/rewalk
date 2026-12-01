@@ -2,7 +2,7 @@
 
 Run from the repo root: `uv run python scripts/test_site.py`, then double-click `runs/test_site/index.html`.
 It only READS plan.md, results/, the caches in runs/ and data/. It only WRITES under runs/test_site/ (gitignored, because the
-photos are private). Nothing is sent anywhere: no network, no CDN, no API call, no model. Test 1e is added when results/test1e/ exists.
+photos are private). Nothing is sent anywhere: no network, no CDN, no API call, no model. Test 1e and Test 1f are added when their results folders exist.
 """
 import csv
 import hashlib
@@ -714,7 +714,7 @@ FLOW = [  # (step title, two lines of what it does, the test that checks it (tit
     ("3. Embedder: find look-alikes", "Turns every photo into a fingerprint (a list of numbers) and lists", "the 5 report photos most like each new photo, with a score.",
      "Test 1, Test 1b", "CLIP, DINOv2, MegaLoc (used), SigLIP 2"),
     ("4. Picker: choose one of the 5, or none", "MegaLoc's #1 ('first choice', used): no extra step, just keep #1", "if its score is over the cutoff. Or a 2nd check: LightGlue or a VLM.",
-     "Test 1, 1b, 1c, 1d, 1e", "MegaLoc's #1, LightGlue, 3 VLMs"),
+     "Test 1, 1b, 1c, 1d, 1e, 1f", "MegaLoc's #1, LightGlue, 3 VLMs"),
     ("5. Newest wins", "If two new photos match the same report photo,", "the newest one replaces it.",
      "Not tested on its own", ""),
     ("6. Verdict: did the item change?", "An AI model looks at the old photo, the new photo and the page", "text, and says same, worse, repaired, or can't tell.",
@@ -760,6 +760,8 @@ HOWTO_TESTS = [  # (test, the question it asked, what it changed)
     ("Test 1c", "Qwen answered the image number instead of the candidate number. Does a clearer prompt fix it?", "Only the prompt changed. It didn't fix it (3 of 20)."),
     ("Test 1d", "Label the candidates A to E instead. And how do Qwen and Gemma do on verdicts?", "Letters helped Gemma a bit; both local models were far behind on verdicts."),
     ("Test 1e", "Let the local models think before answering, and show them one solved example. Does that help?", "Thinking did not help: Gemma 54.6% on the 162 photos (first choice 89.8%); 10-photo verdict checks too small to trust."),
+    ("Test 1f", "Is MegaLoc's cutoff too high because the 'no match' examples found their own report? Match them without it, then check on 40 new ones.",
+     "Cutoff with the distractors falls from 0.2801 to 0.2011 (first choice 104/108, Test 1b 97/108); it beats the app's 0.1889 by 2 of 202."),
     ("Test 2", "Step 6: how often is the verdict (same / worse / repaired) right? The whole tool runs 3 times on 9 photo sets.", "Luna: 79.4% right. Always saying 'same' would get 33.8%."),
     ("Test 2 local", "The same verdict test with Qwen and Gemma on this PC.", "Both at or below always saying 'same' (thinking off)."),
 ]
@@ -1510,6 +1512,82 @@ def build_t1e(ctx, plan, T1E):
     test_page(ctx, T1E, plan, top=tiles(tl[:4]) if tl else "", charts=ch, summary=summary or "", browsers=browsers)
 
 
+# ---------- Test 1f (picked up when results/test1f exists) ----------
+
+NEG_SORTS = [("photo", "photo"), ("score", "top-1 score"), ("right", "cutoffs that reject it")]
+CUT_CLS = ("s1", "s2", "s4")
+
+
+def count_of(cell):
+    m = re.match(r"(\d+)/(\d+)", cell)
+    return int(m.group(1)), int(m.group(2))
+
+
+def neg_tr(r, cuts, gal):
+    """One negative: the photo, its #1 with its own report left out, its #1 in Test 1b (own report allowed), and matched or rejected at each cutoff."""
+    s = float(r["dist_score"])
+    res = {k: int(r[f"dist_matched_{k}"] != "True") for k in cuts}  # right = rejected ("no match")
+    tok = {k: "rejected" if v else "matched" for k, v in res.items()}
+    short = "/".join(r["photo"].split("/")[2:])
+    c1 = (f'<td class="c-photo">{IMGS.th(ROOT / r["photo"], cap=short, cls="big")}<div class="meta"><b>{"calibration" if r["set"] == "cal" else "new"}</b> negative</div>'
+          f'<div class="mono small">{esc(short)}</div><div class="small">{r["own_report_photos_left_out"]} photos of its own report left out</div></td>')
+    c2 = (f'<td class="c-old"><div class="oldp">{IMGS.th(gal.path(r["dist_top1"]), cap=f"{short} #1 {r["dist_top1"]}")}</div>'
+          f'<div class="small"><span class="mono">{esc(r["dist_top1"])}</span> score <b>{s:.3f}</b></div>'
+          + "".join(f'<span class="chip {"ok" if res[k] else "bad"}" title="cutoff {cuts[k]}">{cuts[k]}: {tok[k]}</span> ' for k in cuts) + "</td>")
+    old = (f'<div class="oldp">{IMGS.th(gal.path(r["t1b_dist_top1"]), cap=f"{short} #1 in Test 1b {r["t1b_dist_top1"]}")}</div>'
+           f'<div class="small"><span class="mono">{esc(r["t1b_dist_top1"])}</span> score {float(r["t1b_dist_score"]):.3f}</div>') if r["t1b_dist_top1"] else '<span class="small">not in Test 1b</span>'
+    c3 = f'<td class="c-old">{old}</td>'
+    q = " ".join([r["photo"], r["own_report"], r["dist_top1"]]).lower()
+    attrs = (f'data-level="" data-set="{r["set"]}" data-edit="negative" data-item="" data-q="{esc(q)}" data-res="{esc(json.dumps(res))}" data-ans="{esc(json.dumps(tok))}" '
+             f'data-s-photo="{esc(r["photo"])}" data-s-level="9" data-s-edit="negative" data-s-item="" data-s-score="{s}" data-s-right="{sum(res.values())}"')
+    return f'<tr class="row" {attrs}>{c1}{c2}{c3}</tr>'
+
+
+def build_t1f(ctx, plan, T1F):
+    d = ROOT / "results" / "test1f"
+    summary = read_text(d / "summary.md")
+    tb = find_table(summary, title_has="Three cutoffs, Meridian + distractors")
+    dec = find_table(summary, header_has="total (of 202)")
+    if not (tb and dec):
+        return
+    negs, gal = read_csv(d / "negatives.csv"), Gallery("t1b")
+    rows3, luna = tb["rows"][:3], tb["rows"][3] if len(tb["rows"]) > 3 else None
+    cuts = dict(zip(("app", "t1b", "new"), (r[0].split()[0] for r in rows3)))
+    tot = {k: int(r[3]) for k, r in zip(("app", "new"), dec["rows"])}
+    n108 = {k: count_of(r[1]) for k, r in zip(cuts, rows3)}
+    nm = {"app": "the app now", "t1b": "Test 1b first choice", "new": "new"}
+
+    def bar(r, lab, cls):
+        n, t = count_of(r[1])
+        lo, hi = interval(r[1].split("; ", 1)[1] if "; " in r[1] else "")
+        return {"label": lab, "value": 100 * n / t, "lo": lo, "hi": hi, "text": pct(n, t), "cls": cls}
+    ch = bars("Right on scored mild+hard (108 photos), distractor gallery (95% interval over scenes)",
+              [bar(r, f"cutoff {cuts[k]} ({nm[k]})", c) for k, r, c in zip(cuts, rows3, CUT_CLS)] + ([bar(luna, "Luna (Test 1b)", "s3")] if luna else []),
+              note="The intervals are wide because the 156 real photos are only 26 scenes. Luna is the Test 1b number, not re-run.")
+    wrong = [{"group": "New negatives matched (of 40; a wrong match)"}] + [{"label": f"cutoff {cuts[k]}", "value": int(r[4].split()[0]), "text": r[4], "cls": c} for k, r, c in zip(cuts, rows3, CUT_CLS)]
+    wrong += [{"group": "Decoys matched (of 6)"}] + [{"label": f"cutoff {cuts[k]}", "value": int(r[3].split()[0]), "text": r[3], "cls": c} for k, r, c in zip(cuts, rows3, CUT_CLS)]
+    ch += bars("Wrong matches at each cutoff, distractor gallery", wrong, vmax=40, unit="", note="A lower cutoff matches more of them; a higher one rejects more real photos.")
+    sheet = d / "matched_negatives.png"
+    u = IMGS.add(sheet) if sheet.is_file() else None
+    top = tiles([(p1(n108[k][0] / n108[k][1]), f"first choice, cutoff {cuts[k]} ({nm[k]}), scored mild+hard") for k in cuts]
+                + [(f"{tot['new']} vs {tot['app']}", f"right of 202 (162 + 40 new negatives): cutoff {cuts['new']} against {cuts['app']}")])
+    br = ((f'<h3>Negatives that were matched</h3><p class="note">Each negative on the left, its #1 on the right (distractor gallery, own report left out).</p>'
+           f'<a class="th" href="{u[1]}" data-cap="Matched negatives"><img src="{u[1]}" alt="Matched negatives" style="max-width:900px;width:100%"></a>') if u else "")
+    br += "<h3>The 20 calibration negatives and the 40 new negatives</h3>" + browser(
+        [neg_tr(r, cuts, gal) for r in negs], [{"level": "", "set": r["set"], "edit": "negative", "item": ""} for r in negs], [(k, f"cutoff {cuts[k]}") for k in cuts],
+        ["matched", "rejected"], NEG_SORTS, ["Negative", "#1 with its own report left out (and the score)", "#1 in Test 1b (own report allowed)"])
+    win = tot["new"] > tot["app"]
+    T1F.update(headline=[f"Distractor-gallery cutoff {cuts['new']} (Test 1b: {cuts['t1b']}); the Meridian gallery stays {cuts['app']}",
+                         f"First choice on mild+hard: {pct(*n108['new'])} at {cuts['new']}, {pct(*n108['app'])} at {cuts['app']}, {pct(*n108['t1b'])} at {cuts['t1b']}",
+                         f"On 162 + 40 new negatives: {tot['new']} of 202 at {cuts['new']}, {tot['app']} at {cuts['app']}"],
+               state="ok" if win else "info",
+               result=f"Cutoff {cuts['new']} wins {tot['new']} to {tot['app']}, so the app's cutoff changes" if win else f"{cuts['app']} stays ({tot['app']} against {tot['new']})")
+    test_page(ctx, T1F, plan, top=top, charts=ch, summary=summary, browsers=br)
+    for k, r in zip(cuts, rows3):
+        ctx.pickers.append(["Test 1f", f"First choice (MegaLoc), cutoff {cuts[k]} ({nm[k]})", "108", pct(*n108[k]), r[1].split("; ", 1)[-1], r[2], "0.02 (embedding)", "-", "$0",
+                            "distractor gallery; negatives matched without their own report"])
+
+
 # ---------- the reader check ----------
 
 def build_reader(ctx, plan, TR):
@@ -1558,6 +1636,9 @@ def metas():
         "test1e": dict(file="test1e.html", name="Test 1e", date="2026-12-01", rules="Test 1e rules", done="Test 1e: done", src="results/test1e/",
                        purpose="Thinking on, and one worked example, for the local models: a 10-photo picker check and a 10-photo verdict check.",
                        compared=["Qwen3.5 4B", "Gemma 4 12B", "thinking (T)", "thinking + example (TE)"]),
+        "test1f": dict(file="test1f.html", name="Test 1f", date="2026-12-01", rules="Test 1f rules", done="Test 1f: done", src="results/test1f/",
+                       purpose="A fairer cutoff for MegaLoc's #1: the 'no match' examples are matched without their own report, and 40 new ones check the result.",
+                       compared=["first choice (MegaLoc)", "cutoff 0.1889", "cutoff 0.2801", "new cutoff"]),
         "test2": dict(file="test2.html", name="Test 2", date="2026-11-30", rules="Test 2 rules", done="Milestone 4: done", src="results/test2/",
                       purpose="How well does the whole tool work? Matching, verdicts, whether 3 runs agree, the wrong-photo check, and cost and time (Luna, 3 runs).",
                       compared=["Luna (gpt-6-luna)", "always say 'same'"]),
@@ -1570,8 +1651,8 @@ def metas():
     }
 
 
-NAV_ORDER = ["test1", "test1b", "test1c", "test1d", "test1e", "test2", "test2local", "reader"]
-TIME_ORDER = ["test1", "test2", "reader", "test1b", "test1c", "test1d", "test2local", "test1e"]
+NAV_ORDER = ["test1", "test1b", "test1c", "test1d", "test1e", "test1f", "test2", "test2local", "reader"]
+TIME_ORDER = ["test1", "test2", "reader", "test1b", "test1c", "test1d", "test2local", "test1e", "test1f"]
 
 
 def overview(ctx, plan_note):
@@ -1631,6 +1712,7 @@ def build(root=None):
     build_t1c(ctx, plan, M["test1c"])
     build_t1d(ctx, plan, M["test1d"])
     build_t1e(ctx, plan, M["test1e"])
+    build_t1f(ctx, plan, M["test1f"])
     build_t2(ctx, plan, M["test2"], ["luna"])
     build_t2(ctx, plan, M["test2local"], ["qwen3.5-4b", "gemma4-12b-it-qat"], ref=["luna"],
              rules_extra=t2rules + ("\n\n**What changes for the local runs (from the Test 1d rules):**\n\n" + step3.group(0) if step3 else ""), done_extra=d1d[i3:] if i3 >= 0 else "")
