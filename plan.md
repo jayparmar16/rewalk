@@ -667,6 +667,45 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Lessons for making AI-edited test photos (2026-12-01)
+
+Collected from the v1 to v3 sets, Test 2's 35 always-wrong photos, the severity samples, the Luna and Qwen checks and `data/report_context.md`. Use these for the next report's set.
+
+**Choosing the source photos**
+1. Read the report first. For each item record the table fields (condition, plan type, comments, recommended work) and **look at the photo**: what is in frame, where the item is, what damage is visible (`data/report_context.csv` is the template).
+2. Pick photos where the item is large, clear and lit. A dark, small or edge-on item (the chain-link gate `G2041-03`, the roof strip `B3011-02`) can't be judged in a 300 px report photo.
+3. Avoid photos filed under two items, or record both in `also_matches`. On Meridian: `G2042-01` is mostly a floor grating, `G2033-01` is also "Railings", and `G2041-03` is the same picture as `B2011-02_2`. The page text then names the other item and the model answers about it.
+4. Mix the conditions. Most Meridian items were Good, so a "repaired" edit had nothing to fix. Include items with visible damage or a report-named defect.
+5. Report photos are small (median about 300 by 300 px). Only what shows at that size can be judged.
+
+**Writing the edits**
+6. Fit each edit to what is in the frame: damage on a part that is visible, and that suits the material (no rust on aluminium; use a water streak).
+7. **Repaired only where there is something to repair**: visible damage in the old photo or a defect the report names. Otherwise the repair just looks "newer" and the model is right to say "same". On Meridian that was fair for only 5 of 26 items.
+8. **A severity ladder for worse**, not one level:
+   - minor: one small, early defect;
+   - moderate: clear damage on part of the item;
+   - severe: heavy damage.
+   The old worse prompt said "The damage must be easy to see", so every worse photo was obvious.
+9. Minor means **one** defect (no "and"). It must still be visible to a person looking at the item. 3 of 5 minor samples were invisible even side by side, so "noticed only when you look closely" was too weak.
+10. Keep the fixed template parts word for word:
+    - "Keep the camera position, framing, light and everything not mentioned exactly as they are."
+    - "It must look like an ordinary, realistic phone photo. Remove the small date text in the bottom-right corner. Do not add people, readable text or license plates."
+
+**The image model**
+11. `gpt-image-1.5` at **high input fidelity** keeps the photo's own cracks and stains. Low fidelity tidies them away, but it is needed for camera moves.
+12. Make every category of a set with **the same model and settings, in one go**. A different model gives a different look, and the look can give away the answer. OpenAI says `gpt-image-1.5` was retired on 2026-12-01; the Azure deployment still worked that day.
+13. Cost: about 6,500 tokens in and 1,900 out per image at high fidelity, about $0.11 each (the price is not confirmed). Size 1536x1024, quality medium, cropped back to 4:3.
+
+**What the AI changes by itself**
+14. A "same" edit is a re-draw, not a copy. It can move pavers, drop a sign or change a window's panes, so "same" is not truly unchanged. Verdict tests no longer score "same"; it stays in matching tests.
+15. AI camera moves (mild 15°, hard 30°) add scene changes, and code-added blur is unrealistic. The hard level is left out of verdict tests, and new verdict sets use no blur.
+
+**Process**
+16. Dry run first (free). Then 5 paid samples per category. Then a check by eye in the viewer (*too subtle / right / too strong*), including that "same" has no accidental change. Remake a miss at most twice. Use only *right* photos.
+17. Privacy: blur faces and plates before any upload; random file names; an "AI-edited" tag in the metadata; never share the photos.
+18. Answer key per photo: source, report photo id(s), `also_matches`, expected verdict, severity, the exact prompt, model, tokens, and the eye-check mark. One photo per report photo per set, so the whole tool can run on one set.
+19. Decoys: a few photos of another building (no Payne-style reuse in the gallery), whose answer is "no match".
+
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
 Why: the report page lists cards worst first, so a user can't follow the PDF, can't see where a photo sits on its page, and has no way to get the finished document. The user asked for: walk the report page by page; show which photo is the reference and which is the new one; an Approve button that shows "Approved"; once the report is gone through, a button that makes the same PCA PDF with the new photos in the places of the old ones.
