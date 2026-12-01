@@ -8,6 +8,7 @@ One running record of the useful numbers, newest first. Each line points to wher
 
 | Date | Finding | Numbers | Source |
 |---|---|---|---|
+| 2026-12-01 | Dallas eye check (user) | 112 of 125 right; **13 of 25 minor too subtle** (all other categories right). The 13 were remade with a generic size-based minor wording (3–5% of the photo, "fairly easy to spot, but not obvious"), $1.45 | `data/test_set_dallas/answer_key.csv` (`checked`) |
 | 2026-12-01 | Dallas set made | 125 images (25 photos × same, minor, moderate, severe, repaired). `gpt-image-1.5`, high fidelity, about 6,500 tokens in and 1,900 out per image, about $13.84 in all (price not confirmed). 29 of 72 report photos were usable. | `data/test_set_dallas/` |
 | 2026-12-01 | Every Dallas report photo already shows a named deficiency, so "repaired" is a fair test there | on Meridian, "repaired" was fair for 5 of 26 items (11 had no visible damage, 10 were doubtful) | `data/report_context.md`, `data/report_context_dallas.csv` |
 | 2026-12-01 | Minor damage edits come out too subtle | Meridian: 3 of 5 samples invisible to a person. Dallas: 2 of 5 nearly identical to "same", so the wording was strengthened | plan.md "Lessons for making AI-edited test photos" |

@@ -690,6 +690,7 @@ Collected from the v1 to v3 sets, Test 2's 35 always-wrong photos, the severity 
 10. Keep the fixed template parts word for word:
     - "Keep the camera position, framing, light and everything not mentioned exactly as they are."
     - "It must look like an ordinary, realistic phone photo. Remove the small date text in the bottom-right corner. Do not add people, readable text or license plates."
+    - **Update (user, 2026-12-01):** drop "Do not add people, readable text or license plates." from future prompts.
 
 **The image model**
 11. `gpt-image-1.5` at **high input fidelity** keeps the photo's own cracks and stains. Low fidelity tidies them away, but it is needed for camera moves.
@@ -699,6 +700,8 @@ Collected from the v1 to v3 sets, Test 2's 35 always-wrong photos, the severity 
 **What the AI changes by itself**
 14. A "same" edit is a re-draw, not a copy. It can move pavers, drop a sign or change a window's panes, so "same" is not truly unchanged. Verdict tests no longer score "same"; it stays in matching tests.
 15. AI camera moves (mild 15°, hard 30°) add scene changes, and code-added blur is unrealistic. The hard level is left out of verdict tests, and new verdict sets use no blur.
+
+20. **Minor on a photo that already shows damage** (Dallas): "one more small X" gets lost among the existing damage (13 of 25 too subtle, even with "easy to spot"). Use a generic wording instead, with no placement and no "clean spot", because rusty pipes have no clean surface: "Add a small amount of new {deficiency} that can be spotted fairly easily when compared with the original, but is not obvious, covering roughly 3-5% of the photo. Keep all the existing damage as it is." Not "easy to spot": that risks making it too obvious.
 
 **Process**
 16. Dry run first (free). Then 5 paid samples per category. Then a check by eye in the viewer (*too subtle / right / too strong*), including that "same" has no accidental change. Remake a miss at most twice. Use only *right* photos.
