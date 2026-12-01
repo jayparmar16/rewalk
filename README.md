@@ -114,6 +114,8 @@ uv run pytest -q
 
 The tests use a fake model and a small generated PDF. They need no keys and no GPU.
 
+To browse every test (its rules, the photos, what each model answered, and the numbers), run `uv run python scripts/test_site.py` and open `runs/test_site/index.html`. It is built from `plan.md`, `results/` and the caches, works offline, makes no model call, and sits in the gitignored `runs/` because it holds the private photos.
+
 `notebooks/pipeline.ipynb` has each stage as separate cells, for trying things out. It holds a copy of the package code, so it may drift. To rebuild it from the package:
 
 ```
