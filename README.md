@@ -182,3 +182,18 @@ uv run python scripts/test1b.py --allow-api  # make the missing Luna calls
 - **Local VLM mode** (`rewalk/llm.py`): any code that calls `llm.ask_json`, including the verdicts, talks to a local Ollama model instead of Azure when both `REWALK_VLM_BASE_URL` and `REWALK_VLM_MODEL` are set (the URL may end in `/v1`). It uses Ollama's own `/api/chat` with thinking off, the schema as `format` and temperature 0. **Context:** it sets `num_ctx` to 16384 (`LOCAL_CTX`) on every call, because Ollama otherwise loads the model's full 262144-token context (about 10 GB), which does not fit an RTX 3080 and runs partly on the CPU. 6 images fit easily in 16k. Only the Qwen answers of Test 1b were made this way; the app's default is still Azure.
 - The scoring functions, the call cap, the retry rule and the local-VLM switch are tested in `tests/test_test1b.py` (`uv run pytest -q`).
 - It uses the new reader (`near_dup=True`). Test 1 and Test 2 keep the old one, and their results are not changed by this test.
+
+## Test 1d
+
+Test 1d tries lettered candidates (a `Candidate A:` text label before each image, the answer is a letter) for two local models, Qwen3.5 4B and Gemma 4 12B, and then runs both on the Test 2 verdicts. Rules and results: `plan.md` ("Test 1d rules", "Test 1d: done"). Short version: on the 20-photo check Qwen got 4 of 20 with letters (3 of 20 with numbers) and Gemma 11 of 20 with letters (7 of 20 with numbers); on all 162 scored photos Gemma with letters picks 58 of 108 mild and hard photos (53.7%; first choice 89.8%, Luna 94.4%). Local verdict accuracy is 34.5% for Qwen and 6.5% for Gemma, against 79.4% for Luna and 33.8% for always answering "same". Gemma 4 on Ollama 0.40.18 sees only one image when a message holds several, so its number-prompt and verdict results are not a fair test (the letter prompt sends one image per message). Neither local model is usable; the first choice stays the free default and Luna the verdict model.
+
+```
+uv run python scripts/test1d.py                          # Ollama running, both models pulled; no paid call
+uv run python scripts/test2.py --model qwen3.5:4b        # local verdicts, free
+uv run python scripts/test2.py --model gemma4:12b-it-qat
+```
+
+- Results: `results/test1d/` (`summary.md`, `per_photo.csv`), `results/test2_qwen3.5-4b/` and `results/test2_gemma4-12b-it-qat/`. Caches (gitignored): `runs/test1d_cache/`, `runs/test2/<model>/`. With the caches in place the commands make no call and write identical files.
+- `llm.ask_json(..., labels=[...])` sends each label right before its image (one message per image with Ollama, interleaved parts in one message with Azure). Without `labels` the requests are unchanged.
+- `scripts/test2.py --model <tag>` needs no `--allow-api` (local calls are free), uses one worker and a cap of 1200 calls; Luna's run (no flag) is unchanged.
+- Tests: `tests/test_test1d.py` and `tests/test_test2.py` (`uv run pytest -q`).

@@ -469,6 +469,53 @@ Cutoffs: first choice 0.2801 (the Meridian-only gallery gave 0.1889); LightGlue 
 - **Qwen prompt finding.** Under the rule Qwen3.5 4B scores 0 of 108, and it is not a harness bug: the harness maps Luna's and Qwen's answers with the same code (`tops[answer - 1]`, 0 = no match), both get the same five images in the same order after the new photo and the same `VLM_PROMPT` and schema. The right candidate is rank 1 on all 156 real scored photos, so the right answer is "1" every time. Luna said "1" in 154 of 162 calls (151 of them right). Qwen said 2 in 100, 3 in 40, 4 in 6, 5 in 16 and **never 1 or 0**. The prompt calls the new photo "Image 1" and the candidates "Images 2 to 6, numbered 1 to 5"; Qwen mostly answers the image number. Read as "answer minus 1" (a diagnostic only, not the rule's number) it gets 72/108 (66.7%; 54.1 to 77.8), so even then it is behind the others, and its 62 answers of 3 to 5 are wrong either way. No call was invalid and none was retried, temperature 0. The rule says the prompt stays as it is, so 0% stands. A fair local-VLM test needs a clearer prompt (see Next steps).
 - **Caveats.** The test photos are AI-edited copies of 26 report photos, so everything rests on 26 scenes (the first choice's 80.2 to 97.1 and Luna's 89.2 to 98.3 overlap heavily); the cutoffs and the scored photos share scenes; the 20 negatives are from the same PDFs as the distractors (above); Luna's decoy results got worse with distractors (2 of 4 mild+hard decoys matched to a distractor; in Test 1 also 2 of 6). Luna's calls use the model's default settings, Qwen's use temperature 0; Luna is a different version here than in Test 1 (`gpt-6-luna` vs `gpt-5.6-luna`), so the two Luna results are not the same model. The numbers of the secondary reading were not fixed in advance.
 
+### Test 1d: done (2026-12-01)
+
+Rules: "Test 1d rules" below, followed unchanged. Each candidate gets a text label right before its image (`New photo:`, `Candidate A:` to `Candidate E:`) and the answer is a letter or "none". Harness: `scripts/test1d.py` (tests in `tests/test_test1d.py`); `llm.ask_json` got an optional `labels` argument (without it the requests are byte-for-byte the old ones). Results: `results/test1d/` (`summary.md`, `per_photo.csv`), local verdicts in `results/test2_qwen3.5-4b/` and `results/test2_gemma4-12b-it-qat/` (`scripts/test2.py --model <tag>`), caches in `runs/test1d_cache/` and `runs/test2/<model>/` (gitignored). A re-run makes no call and writes identical files. No paid call. `uv run pytest -q` passes (112 tests).
+
+**Gemma fit check:** `gemma4:12b-it-qat` loads at 7.4 GB, 100% in GPU memory, with `num_ctx` 16384 (so no fallback was needed), about 3 s per call.
+
+**Step 1: the 20 photos** (the same 20 as Test 1c; a prompt passes at 10 of 20)
+
+| model | prompt | right of 20 | passes | answers |
+|---|---|---|---|---|
+| Qwen3.5 4B | letters | 4 | no | none 0, A 4, B 6, C 4, D 4, E 2 |
+| Qwen3.5 4B | numbers (Test 1c) | 3 | no | Test 1c's run, not repeated |
+| Gemma 4 12B | letters | 11 | yes | none 3, A 11, B 5, C 0, D 1, E 0 |
+| Gemma 4 12B | numbers (Test 1c) | 7 | no | 0: 2, 1: 7, 2: 9, 3: 1, 5: 1 |
+
+Qwen still does not follow the task with letters (it spreads its answers over A to E), so Qwen had no step 2. Gemma's best prompt is letters (11 vs 7), so only Gemma ran on all 162 photos.
+
+**Step 2: Gemma 4 12B with letters, all 162 scored photos** (3.1 s per call, 0 invalid answers)
+
+| picker | scored mild+hard | 95% interval (%) | all 162 scored |
+|---|---|---|---|
+| first choice (Test 1b) | 97/108 (89.8%) | 80.2 to 97.1 | 150/162 (92.6%) |
+| Luna (Test 1b, old prompt, not re-run) | 102/108 (94.4%) | 89.2 to 98.3 | 153/162 (94.4%) |
+| Gemma 4 12B, letters | 58/108 (53.7%) | 41.2 to 65.8 | 88/162 (54.3%) |
+
+Gemma's answers over all 162: none 22, A 86, B 19, C 14, D 11, E 10. The right candidate is MegaLoc's rank 1 for every real photo, so it names it for about half of them. It is far below the first choice and Luna.
+
+**Step 3: local verdicts under the Test 2 rules** (all 9 sets, 3 runs, same verdict prompt and wrong-photo check, one worker, $0; 849 calls each, 0 failures)
+
+| measure | Qwen3.5 4B | Gemma 4 12B | Luna (Test 2) |
+|---|---|---|---|
+| verdict accuracy (mean of 3 runs) | 34.5% | 6.5% | 79.4% |
+| on same / worse / repaired | 7.7% / 44.7% / 51.5% | 5.6% / 10.5% / 3.5% | 88.0% / 93.4% / 56.7% |
+| all 3 runs agree | 30.7% | 74.5% | 88.3% |
+| wrong-photo noticed | 71.8% | 88.5% | 34.6% |
+| seconds per call | 3.0 | 3.1 | 4.3 |
+
+The always-"same" baseline is 33.8% (balanced 33.3%). Qwen's 34.5% is no better than that baseline (it says "same" for only 7.7% of the same photos and guesses worse or repaired instead). Gemma is far below it.
+
+**A Gemma 4 bug on Ollama 0.40.18 (found while checking step 3).** When one message holds several images, Gemma 4 sees only one of them (Qwen sees all). Check by the verifier: 3 solid colour images (red, green, blue) in one message got "dark green" from Gemma and "red, green, blue" from Qwen; one image per message got "red, green, blue" from both.
+- **What it invalidates:** Gemma's number-prompt result in step 1 (7 of 20; the number prompt sends all 6 images in one message) and Gemma's Test 2 verdicts (the old and the new photo go in one message, so Gemma sees only one of the two photos; its 6.5% is not a fair test, and its high "wrong-photo noticed" rate likely comes from the same fault).
+- **What it does not invalidate:** Gemma's letter prompt (one image per message), so step 1 (11 of 20) and step 2 (58/108) stand. Qwen's results also stand (Qwen sees all images in one message).
+- **Diagnostic, not a rule's number** (the developer's run, not in the repo): Gemma's verdicts re-run with one image per message on `aligned` set_2 and `hard` set_2 gave 15 of 51 right (29.4%), with a strong lean to "repaired". It is better than 6.5% but is not above the always-"same" baseline (33.8% on all sets; the subset differs) and is far below Luna.
+- `scripts/test2.py` now adds one general caveat line about this to its local-run summaries.
+
+**Conclusion.** Neither local model is usable as the picker or the verdict model. Qwen3.5 4B cannot pick (4 of 20 with letters, 3 of 20 with numbers) and is at the baseline on verdicts. Gemma 4 12B picks 53.7% with letters (first choice 89.8%, Luna 94.4%); its verdicts are not a fair test because of the multi-image bug, and the fair diagnostic (29.4%) is still poor. **The first choice stays the free default, and Luna stays the verdict model.** `match.VLM_PROMPT` and `verdict.py` were not changed.
+
 ### Test 1c: step 1 failed (2026-12-01)
 
 Rules: "Test 1c rules" below. Qwen3.5 4B with the clearer prompt got **3 of 20** right (the rule needs 10). Its answers: 1 three times, 2 eleven times, 3 four times, 4 twice. It still answers the image number, even though the prompt says "not the image number" (read as answer minus 1 it would get 11 of 20, a diagnostic only). So, by the rule, the run stopped: Qwen and Gemma 4 were not run on all 162 photos, the local verdicts were not run, and `match.VLM_PROMPT` was not changed. 20 local calls, 3.0 s each, no paid call. Results are in `results/test1c/summary.md` and the cache in `runs/test1c_cache/`. Also built: `llm.py` sends a temperature or a `num_ctx` only when `REWALK_VLM_TEMPERATURE` or `REWALK_VLM_NUM_CTX` is set (Test 1b's script sets temperature 0, as its cached run used), and `scripts/test1.py` and `scripts/test1b.py` keep a frozen copy of the old prompt. `uv run pytest -q` passes (100 tests). Test 1b and Test 2 re-ran from cache with byte-identical results.
@@ -525,7 +572,9 @@ What is left from the plan:
 1. **Other models,** with the same Test 2 rules: Claude Sonnet 5.5 and Qwen (both on the same Azure resource as the image model). The deployment names are needed from the user, and the "sol" models need other credentials. Point `AZURE_OPENAI_CHAT_*` at the new deployment, give it its own cache folder (`scripts/test2.py` caches under `runs/test2/luna/`) and update the price constants.
 2. **Decide the 100 px reader rule** (see "Reader check and UI"): 150 px to 100 px with an aspect ratio of at most 3 adds 37 real photos and 4 non-photos on the 11 PDFs. The report reader itself was checked by hand on all 11 PDFs (done).
 3. **Update the proposal** (scope, data, the known-changes row and the matching row; see "Proposal changes" above) and get the professor's OK.
-4. **Local VLMs.** Try a local vision model (no per-call cost, no data leaves the machine) with the same Test 2 rules and compare it with Luna.
+4. **Local VLMs: closed for now** (Test 1b, 1c, 1d; see "Test 1d: done"). Qwen3.5 4B and Gemma 4 12B do not pick or judge well enough. Open options:
+   - (a) **Luna with letters as a paid check** (the same 162 photos, about 162 calls, about $0.04). Needs the user's go-ahead first, with the cost shown.
+   - (b) **A fair Gemma verdict run** needs a one-image-per-message send in `verdict.py`. That changes the Test 2 rules, so it is the user's decision.
    - **Proposed follow-up, not done: a clearer VLM prompt.** Test 1b's prompt calls the new photo "Image 1" and the candidates "images 2 to 6, numbered 1 to 5"; Qwen3.5 4B answered the image number (0 of 108 under the rule, 72 of 108 if read as answer minus 1). Test a prompt that says "answer with the candidate number from 1 to 5, not the image number" (and perhaps labels each candidate in the text, "Candidate 1:") on **both Luna and Qwen**, with its own pre-registered rules (same photos, same pass rule, a call cap and a cost estimate before any paid call, prompt text fixed first). It would show whether a local VLM can replace Luna, and whether Luna's 6 misses depend on the numbering.
    - **Proposed follow-up, not done: negatives.** If the cutoff matters, pick the 20 negatives so that none has a same-building photo in the gallery (or take them from PDFs that are not in the distractors), with its own rule written first. Test 1b's rule is not changed.
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
