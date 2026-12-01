@@ -667,6 +667,81 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
+
+Why: the report page lists cards worst first, so a user can't follow the PDF, can't see where a photo sits on its page, and has no way to get the finished document. The user asked for: walk the report page by page; show which photo is the reference and which is the new one; an Approve button that shows "Approved"; once the report is gone through, a button that makes the same PCA PDF with the new photos in the places of the old ones.
+
+**1. Keep where each photo sits (reader, `rewalk/pdf.py`).**
+- Each report photo gets `places`: one `{page, xref, rect: [x0, y0, x1, y1]}` (PDF points, from `page.get_image_rects`) for **every copy** of it, merged near-duplicates included. Today the reader drops the xrefs, so a photo printed twice could only be replaced once.
+- `results.json` also keeps each page's size, so the page image can show where the photo is.
+- Runs made before this have no `places`. They still open, but the PDF button says "re-run this report to make a PDF".
+
+**2. A page-by-page review view (the default report page).**
+- **Order:** only pages with at least one replaced photo, in page order. If the first replaced photo is on page 20, the walkthrough starts at page 20. A photo printed on several pages is shown at its first page, with a note "also on pages 41, 88".
+- **One screen per page:**
+  - On the left, the page image with each replaced photo outlined and numbered.
+  - On the right, one panel per photo: the **reference** (the report photo, labelled "In the report, 2018") next to the **new photo** (labelled "New, 2026-…"), the item caption, the AI verdict and reason, and the flags.
+- **Actions per photo:**
+  - **Approve:** the photo shows a green **Approved** badge.
+  - **Keep the old photo:** a grey "Kept" badge.
+  - **Not this one:** the top-5 re-pick that exists now.
+  - A note, and **Undo**.
+  - Keys: A approve, K keep, ← → previous and next page.
+- **Navigation:**
+  - A page strip at the top ("p20 ✓  p23 ●  p30 …"), where ✓ means every photo on that page is decided.
+  - A progress bar ("18 of 25 decided").
+  - **Next undecided**.
+- **Other parts of the report:** the summary, the set-aside photos, the no-match photos, "newer photo found" and the CSV link move to an **Overview** tab, with the same content as now.
+- **Look:** works at phone width and in dark mode, like the current page. The CLI's static report (opened from disk) stays read-only.
+
+**3. Decisions are saved as now (`review.json`, the existing API).**
+- Approve is `accepted`, or `changed` if the verdict was edited.
+- Keep the old photo is `wrong_match` with match `none`.
+- A re-pick is `wrong_match` with another report photo.
+- No new storage. Old reviews still read the same.
+
+**4. Make the updated PDF (new `rewalk/pdf_update.py`, plus `POST /api/runs/{rid}/pdf` and `GET /api/runs/{rid}/report_updated.pdf`).**
+- **Starts from:** the original PDF (`inputs/report.pdf`). It is never changed; the output is a new file.
+- **Which photos are replaced:** for every approved photo (or re-picked photo, at the report photo the reviewer chose), the new photo goes in at **every** place of that report photo.
+- **How:**
+  - The new photo is cropped to the old photo's shape (centre crop, so the page layout doesn't move) and resized for print (about 200 dpi at its printed size, JPEG).
+  - It is then swapped in with PyMuPDF's `page.replace_image(xref, ...)`, which keeps the position and size.
+  - Text, tables and the rest of the page stay byte-for-byte the same.
+  - Photos that were kept, not decided, or never matched stay as they are.
+- **Button:** "Make updated PDF" is enabled once every replaced photo has a decision. Before that it says "7 photos still to decide". The result is a download link, plus "made from 18 approved photos" and the time.
+- **If the same report photo gets two new photos** after re-picks, generation stops and names them, so the user decides.
+- **Risks to check:**
+  - Images with a transparency mask (`smask`).
+  - Images drawn rotated.
+  - An xref shared by a logo and a photo (logos are never replaced).
+
+**5. Tests and checks.**
+- **Unit tests** with a small PDF made in the test (two pages, one image used twice, one image with a mask):
+  - after an update the same rects show the new image;
+  - the text and page count are unchanged;
+  - kept photos are untouched;
+  - a conflict stops it.
+- **API tests:**
+  - the button rules (blocked until all are decided);
+  - a re-pick goes to the chosen photo;
+  - old runs without `places`.
+- **Browser check in Edge on a Meridian run:**
+  - go page by page and check the order, the outlines and the badges;
+  - approve, keep, re-pick and undo;
+  - reload, and the decisions are kept;
+  - make the PDF, open it, and compare rendered pages before and after (only the replaced photo areas change);
+  - 0 console errors, phone width and dark mode.
+
+**Questions for the user** (defaults in brackets):
+- (a) Should the updated PDF mark the new photos, for example a small "Photo updated 2026-…" line under each one? [no]
+- (b) Should it add a last page listing every replaced photo with its page, date and verdict? [yes]
+- (c) Should the button wait until every photo is decided? [yes, as asked]
+
+**Not in this round:**
+- changing the report's text (condition ratings, costs);
+- photos that match nothing in the report (they are listed, not added to the PDF);
+- Round 2's slider and compare features.
+
 ### Severity photo set: minor and moderate damage (plan, 2026-12-01)
 
 Why: every "worse" test photo shows heavy damage that is easy to see (the edit prompt said "The damage must be easy to see"), so Test 2 never asks whether a model notices small changes. Real re-walks mostly find early wear. This adds two smaller steps of damage, so "worse" becomes a 3-step scale: **minor, moderate, severe** (severe = today's "worse").
