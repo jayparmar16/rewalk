@@ -713,8 +713,8 @@ FLOW = [  # (step title, two lines of what it does, the test that checks it (tit
      "Not tested on its own", ""),
     ("3. Embedder: find look-alikes", "Turns every photo into a fingerprint (a list of numbers) and lists", "the 5 report photos most like each new photo, with a score.",
      "Test 1, Test 1b", "CLIP, DINOv2, MegaLoc (used), SigLIP 2"),
-    ("4. Picker: choose one of the 5, or none", "First choice (used): take #1 if its score is over a cutoff.", "LightGlue: count matching points. VLM: ask an AI model.",
-     "Test 1, 1b, 1c, 1d, 1e", "first choice, LightGlue, 3 VLMs"),
+    ("4. Picker: choose one of the 5, or none", "MegaLoc's #1 ('first choice', used): no extra step, just keep #1", "if its score is over the cutoff. Or a 2nd check: LightGlue or a VLM.",
+     "Test 1, 1b, 1c, 1d, 1e", "MegaLoc's #1, LightGlue, 3 VLMs"),
     ("5. Newest wins", "If two new photos match the same report photo,", "the newest one replaces it.",
      "Not tested on its own", ""),
     ("6. Verdict: did the item change?", "An AI model looks at the old photo, the new photo and the page", "text, and says same, worse, repaired, or can't tell.",
@@ -785,7 +785,8 @@ Options tried: CLIP, DINOv2, SigLIP 2 (general image models) and MegaLoc (made f
 <dt>Score</dt><dd>How alike two fingerprints are, from 0 to 1. Higher means more alike.</dd>
 <dt>Top 5 (candidates)</dt><dd>The 5 report photos with the highest score for one new photo. The right one is almost always among them; the question is which one.</dd>
 <dt>Picker</dt><dd>Decides which of the top 5 is really the same item, or that none is. Options:
-<b>first choice</b> (take #1 if its score is over the cutoff; free and instant; used now),
+<b>first choice</b> = just trust MegaLoc: keep its #1 if the score is over the cutoff. There is no extra model; "MegaLoc + first choice" means MegaLoc alone. Free and instant; used now.
+The other pickers add a second check on MegaLoc's top 5:
 <b>LightGlue</b> (counts matching points between the two photos),
 or a <b>VLM</b> (an AI model that looks at the photos and answers): Luna on Azure (paid), or Qwen 4B and Gemma 12B on this PC (free, slower).</dd>
 <dt>Cutoff</dt><dd>The lowest score that still counts as a match. Below it the photo gets "no match". It is set on the calibration photos (set_1), not on the photos that are scored.</dd>
