@@ -15,7 +15,7 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 TOP_K = 5
 # "no match" cutoffs, set by Test 1 (2026-11-30) on set_1 of all three levels + 20 negatives (see results/test1/summary.md)
 CUTOFF = {
-    "first": {"clip": 0.7796, "dinov2": 0.6503, "megaloc": 0.2011},  # cosine similarity of the top 1
+    "first": {"clip": 0.7796, "dinov2": 0.6503, "megaloc": 0.18},  # cosine similarity of the top 1
     "lightglue": 21.0,                                               # matched points that survive RANSAC (on megaloc's top 5)
 }
 
