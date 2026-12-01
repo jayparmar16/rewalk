@@ -135,12 +135,12 @@ def test_results_keep_the_top_5_flags_and_usage(pdf_path, tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("score, v, picker, why", [
-    (0.25, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", ["match score is close to the cutoff"]),  # < 1.5 * 0.1889
-    (0.30, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", []),
-    (0.30, {"same_item": "unsure", "verdict": "cant_tell", "reason": "x"}, "first", ["AI is not sure it is the same item (unsure)"]),
-    (0.30, {"same_item": "yes", "verdict": "same", "reason": "x"}, "first", ["AI says same (repairs are often missed)"]),
-    (0.30, {"error": "boom"}, "first", ["verdict failed"]),
-    (0.30, None, "first", []),  # verdicts off: nothing was asked
+    (0.25, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", ["match score is close to the cutoff"]),  # < 1.5 * the megaloc cutoff
+    (0.35, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", []),
+    (0.35, {"same_item": "unsure", "verdict": "cant_tell", "reason": "x"}, "first", ["AI is not sure it is the same item (unsure)"]),
+    (0.35, {"same_item": "yes", "verdict": "same", "reason": "x"}, "first", ["AI says same (repairs are often missed)"]),
+    (0.35, {"error": "boom"}, "first", ["verdict failed"]),
+    (0.35, None, "first", []),  # verdicts off: nothing was asked
     (30, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "lightglue", ["few matched points"]),  # < 2 * 21
     (45, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "lightglue", []),
     (0.01, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "vlm", []),  # no score to judge
