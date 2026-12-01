@@ -79,6 +79,7 @@ def world():
         q["first_right"], q["luna_right"], q["luna_pick"] = r["first_right"] == "True", r["luna_right"] == "True", r["luna_pick"]
         q["qwen1b_right"] = r["qwen_right"] == "True"
     qimg = {q["key"]: photos.load_image(q["path"]) for q in scored}
+    world.all_queries = qs  # with the calibration photos (set_1); Test 1e takes its worked example from there
     return scored, tops, qimg, dict(zip(gid, gimgs))
 
 

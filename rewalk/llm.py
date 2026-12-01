@@ -48,11 +48,14 @@ def local_options():
 
 
 @contextmanager
-def local_model(model, base_url="http://localhost:11434"):
-    """Inside the block ask_json talks to this local Ollama model; afterwards the two variables are put back as they were."""
-    keys = ("REWALK_VLM_BASE_URL", "REWALK_VLM_MODEL")
+def local_model(model, base_url="http://localhost:11434", think=None):
+    """Inside the block ask_json talks to this local Ollama model; afterwards the variables are put back as they were.
+    think=True/False also sets REWALK_VLM_THINK (None leaves it alone)."""
+    keys = ("REWALK_VLM_BASE_URL", "REWALK_VLM_MODEL", "REWALK_VLM_THINK")
     old = {k: os.environ.get(k) for k in keys}
     os.environ.update(zip(keys, (base_url, model)))
+    if think is not None:
+        os.environ["REWALK_VLM_THINK"] = "1" if think else "0"
     try:
         yield
     finally:
@@ -62,7 +65,15 @@ def local_model(model, base_url="http://localhost:11434"):
                 os.environ[k] = v
 
 
-def _ask_local(base_url, model, prompt, images, schema, labels=None):
+class ContextFull(ValueError):
+    """Ollama stopped with done_reason "length" (the context ran out, often in the middle of thinking): not a usable answer."""
+
+    def __init__(self, msg, usage):
+        super().__init__(msg)
+        self.usage = usage
+
+
+def _ask_local(base_url, model, prompt, images, schema, labels=None, examples=None):
     """Ollama's own /api/chat. The OpenAI-style /v1 endpoint takes the schema and `reasoning_effort: none`, but cannot set the
     context size, so with this machine's OLLAMA_CONTEXT_LENGTH the model loads with 262144 tokens of context and spills to the CPU (very slow)."""
     pics = [data_url(im).split(",", 1)[1] for im in images]
@@ -70,30 +81,42 @@ def _ask_local(base_url, model, prompt, images, schema, labels=None):
         messages = [{"role": "user", "content": lab, "images": [p]} for lab, p in zip(labels, pics)] + [{"role": "user", "content": prompt}]
     else:
         messages = [{"role": "user", "content": prompt, "images": pics}]
-    body = {"model": model, "stream": False, "think": False, "format": schema,  # think off; the schema is enforced
+    if examples:  # earlier turns shown before the real messages: {"role", "content", optional "images": [PIL]}
+        messages = [{"role": e["role"], "content": e["content"], **({"images": [data_url(im).split(",", 1)[1] for im in e["images"]]} if e.get("images") else {})}
+                    for e in examples] + messages
+    think = os.environ.get("REWALK_VLM_THINK") in ("1", "true")  # off unless asked
+    body = {"model": model, "stream": False, "think": think, "format": schema,  # the schema is enforced
             "options": local_options(), "messages": messages}
     host = base_url.rstrip("/").removesuffix("/v1")  # accepts http://localhost:11434 or http://localhost:11434/v1
     req = urllib.request.Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     start = time.time()
     with urllib.request.urlopen(req, timeout=600) as r:
         resp = json.load(r)
+    usage = {"tokens_in": resp.get("prompt_eval_count", 0), "tokens_out": resp.get("eval_count", 0),  # tokens_out = eval_count (thinking included)
+             "seconds": round(time.time() - start, 2)}
+    if think:
+        usage["thinking_chars"] = len(resp["message"].get("thinking") or "")
+    if resp.get("done_reason") == "length":
+        raise ContextFull("the context ran out before the answer was complete", usage)
     out = json.loads(resp["message"]["content"])
-    out["_usage"] = {"tokens_in": resp.get("prompt_eval_count", 0), "tokens_out": resp.get("eval_count", 0),
-                     "seconds": round(time.time() - start, 2)}
+    out["_usage"] = usage
     return out
 
 
-def ask_json(prompt, images, schema, labels=None):
+def ask_json(prompt, images, schema, labels=None, examples=None):
     """Ask the VLM `prompt` about PIL `images`; returns a dict matching `schema`,
     plus `_usage` = {tokens_in, tokens_out, seconds}. `labels` (one text per image, optional): each label is sent right before its
     image and the prompt comes last; without it the prompt comes first and then the images, as always.
     If REWALK_VLM_BASE_URL and REWALK_VLM_MODEL are set (e.g. http://localhost:11434 and qwen3.5:4b), a local Ollama model
     answers, with thinking off, instead of Azure. Sampling is the model's default unless REWALK_VLM_TEMPERATURE is set;
-    REWALK_VLM_NUM_CTX overrides the context size."""
+    REWALK_VLM_NUM_CTX overrides the context size. REWALK_VLM_THINK=1 turns thinking on (local only; `_usage` then has thinking_chars).
+    `examples` (local only): earlier turns {"role", "content", optional "images"} sent before the real messages."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
-        return _ask_local(os.environ["REWALK_VLM_BASE_URL"], os.environ["REWALK_VLM_MODEL"], prompt, images, schema, labels)
+        return _ask_local(os.environ["REWALK_VLM_BASE_URL"], os.environ["REWALK_VLM_MODEL"], prompt, images, schema, labels, examples)
+    if examples:
+        raise ValueError("examples are for local models only")
     if _client is None:
         url = urlsplit(os.environ["AZURE_OPENAI_CHAT_ENDPOINT"])  # keep https://<resource>.<domain> only
         _client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/",
