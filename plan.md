@@ -527,6 +527,26 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Test 1c rules: a clearer picker prompt and local VLMs (fixed before running, 2026-12-01)
+
+Why: in Test 1b, Qwen3.5 4B answered the image number, not the candidate number, so it scored 0 under the rule. Test 1c fixes the prompt, checks the fix on a small set, and, if it helps, runs Qwen and Gemma 4 on the full set. Test 1 and Test 1b and their results stay as they are. These rules are not changed after the results are in.
+
+- **New picker prompt (fixed text):**
+  > Image 1 is a new photo of a building. After it come {k} candidate photos from an older report, in order: the first one after image 1 is candidate 1, the next is candidate 2, and so on up to candidate {k}. Which candidate shows the same building element in the same place as image 1? The item may have changed (damage, repair) and the camera may have moved a little. Answer with the candidate number from 1 to {k}, not the image number, or 0 if none of them shows it.
+
+  The schema, the images and their order are unchanged. `scripts/test1.py` and `scripts/test1b.py` keep a frozen copy of the old prompt, so their results don't change.
+- **Candidates:** the same top 5 as Test 1b, from MegaLoc on the distractor gallery. Scoring is the same as Test 1b.
+- **Local settings:** Ollama's `/api/chat`, thinking off, the schema as `format`, `num_ctx` 16384, and the model's default sampling, as Luna has. Test 1b's Qwen run used temperature 0, so this is a difference. An invalid answer is asked once more. A second invalid answer counts as "no match".
+- **Step 1, the small check:** Qwen3.5 4B (`qwen3.5:4b`) with the new prompt answers 20 scored mild+hard real photos, picked at random with seed 0 from the 104. **The fix "makes a difference" if at least 10 of the 20 are right.** Also report the answer counts (how often 0 to 5).
+- **Step 2, only if step 1 passes:** Qwen3.5 4B and then **Gemma 4 12B** (`gemma4:12b-it-qat`) with the new prompt answer all 162 scored photos.
+  - Report: right picks by level and edit type, the 95% scene bootstrap on mild+hard (2000 draws, seed 0), the answer counts, and seconds per call.
+  - Show them beside Test 1b's first choice (97/108) and Luna (102/108). Luna is **not** re-run with the new prompt, because that would cost money; it answered the old prompt as meant (1 on 154 of 162).
+  - There is no pass rule. Test 1c measures.
+- **Gemma fit check:** time 5 calls first. If `ollama ps` shows any part on the CPU, retry with `num_ctx` 8192. If it still spills, use `gemma4:e4b-it-qat` instead and say so.
+- **Step 3, local verdicts:** under the **Test 2 rules, unchanged** (all 9 sets, 3 runs, the same verdict prompt and the same wrong-photo check), run Qwen3.5 4B and Gemma 4 12B with the local settings above. Each gets its own cache folder, and the price is $0. Compare them with Luna's Test 2 numbers.
+- **The app:** if step 1 passes, `rewalk/match.py`'s `VLM_PROMPT` becomes the new prompt.
+- **Cost:** no paid calls. Everything is local.
+
 ### Test 1b rules (fixed before running, 2026-11-30)
 
 Why: Test 1 can no longer separate the options (MegaLoc is at 100% top-1 and top-5, and the first choice and the VLM are 1 photo apart). Test 1b makes matching harder, adds a newer embedder and a local VLM picker, and adds measures that need no cutoff. Test 1 and its results stay as they are. These rules are not changed after the results are in.
