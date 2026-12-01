@@ -632,6 +632,20 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Test 1f rules: a fairer cutoff for MegaLoc's #1 (fixed before running, 2026-12-01)
+
+Why: in Test 1b the cutoff rose to 0.2801 because 16 of the 20 negatives come from the same PDFs as the distractors, so a negative often found another photo of its own building. Every first-choice miss there was a right #1 under that cutoff. Test 1f sets the cutoff with negatives that can't find their own report, checks it on new negatives it never saw, and decides the app's cutoff. Tests 1 to 1e and their results stay as they are. These rules are not changed after the results are in.
+
+- **Embedder and picker:** MegaLoc, first choice (keep #1 if its score is at or above the cutoff). Test 1b's embedding cache is reused; no VLM, no API call.
+- **Galleries:** as in Test 1b. Real photos and decoys are matched against Meridian + distractors (926) and against Meridian alone (225).
+- **Own report left out:** a negative from report X is matched against the gallery **without any photo of report X**. That is the real case: a photo of something not in the report has no own-building photo in it. Test 1b's twin removal stays.
+- **Calibration:** `set_1` of all three levels plus the same 20 negatives (`results/test1/negatives.txt`), own report left out. The cutoff is set by the Test 1 rule (most right; the midpoint of the tied range), once per gallery.
+- **New scored negatives:** 40 more, `random.Random(1).sample(pool, 40)` from the same pool as Test 1's (`data/old_photos/`, the same reports, Payne left out) minus the 20, own report left out. They are never used to set a cutoff.
+- **Scored:** `set_2` and `set_3` (162 photos; 108 mild+hard) plus the 40 new negatives. A real photo is right with the right #1 at or above the cutoff; a decoy or negative is right with "no match".
+- **Three cutoffs, all reported on both galleries:** 0.1889 (the app now), 0.2801 (Test 1b) and the new one. For each: right on the 108 mild+hard (with the 95% scene bootstrap, 2000 draws, seed 0), right on all 162, decoys matched (of 6) and new negatives matched (of 40). Shown beside Luna (102/108) and the first choice in Test 1b (97/108). List every negative that gets matched, with its score and its #1, and save a contact sheet of them (negative | its #1) in the results folder for a look by eye.
+- **The app's cutoff (decides):** of 0.1889 and the new cutoff (distractor gallery), the one with more right on the 162 scored photos plus the 40 new negatives becomes `CUTOFF["first"]["megaloc"]` in `rewalk/match.py`. A tie keeps 0.1889. If they differ, the change is a separate commit after the results are written.
+- **Cost:** none. Everything is local and cached.
+
 ### Test 1e rules: thinking on and one worked example for local VLMs (fixed before running, 2026-12-01)
 
 Why: in Test 1d the local models answered with thinking off and the answer first (about 7 tokens out), while Luna spends about 212 tokens out per picker call, so it reasons before it answers. Small models may also need to see one solved example. Test 1e checks both on 10 photos. Tests 1 to 1d and their results stay as they are. These rules are not changed after the results are in.
