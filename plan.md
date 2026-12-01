@@ -743,6 +743,37 @@ No misses in 125. The gallery is only the 72 Dallas photos, so this is an easier
 
 **Next:** Test 3, the verdict test on this set: minor, moderate, severe and repaired only ("same" is not scored). Its own rules, with the pass rule, the call cap and a cost estimate, are written first, before any paid call.
 
+### Test 3 rules: verdicts on the Dallas set (fixed before running, 2026-12-01)
+
+Why: the Dallas set has, for each of 25 report photos, edits with a known answer at three damage levels and a repair, and every old photo shows a deficiency the report names. Test 3 asks how small a change each verdict model catches, and how well it sees repairs, with the report's own text as context. These rules are not changed after the results are in.
+
+- **Pairs:** the 25 report photos (`data/old_photos/dallas_2026/<id>.jpeg`) x minor, moderate, severe and repaired from `data/test_set_dallas/` = **100 pairs**. "same" is not run or scored (the user's rule: an AI redraw is not truly unchanged). Matching is not part of Test 3 (all 125 matched, see "Dallas test set: done").
+- **Expected:** minor, moderate and severe -> `worse`; repaired -> `repaired`.
+- **Prompt (fixed):** the system message, `Photo 1 (old):` / `Photo 2 (new):` labels and one image per label, the schema `{reason, same_item, verdict}` (reason first, strict), and this text, with the report context taken from `data/report_context_dallas.csv` exactly (`system`, `deficiency`, `recommendation`):
+  - System: "You compare two photos of the same spot at a property, taken years apart, for a building condition report. Photo 1 (OLD) is from the earlier report and may be lower quality (smaller, blurrier or faded). Photo 2 (NEW) is from a recent visit."
+  - User: "Item in the report: {system}
+Deficiency noted in the old report: {deficiency}
+Recommendation in the old report: {recommendation}
+
+1. Is it the same item? Judge by the things around and behind it that don't change between visits. The camera may have moved, so some things can be out of frame.
+
+2. Look deeply and closely at the item in both photos for any damage, including minor damage. Small changes count: one new defect is enough for "worse". Use the deficiency the report describes to know what was already wrong.
+   - worse: Photo 2 shows damage or wear that Photo 1 does not.
+   - repaired: damage you can see in Photo 1 (or named in the report) is gone in Photo 2, or the item was replaced, refinished or repainted.
+   - same: the condition has not changed.
+   - cant_tell: not the same item, or the item can't be seen.
+
+Differences in sharpness, light, colour or angle are not changes to the item. But don't dismiss clear damage in Photo 2 as the old photo just being too blurry to show it."
+- **Models and runs:**
+  - **Luna, high reasoning** (`gpt-6-luna`, `reasoning_effort: high` via `REWALK_VLM_REASONING=high`): **3 runs**, the main result.
+  - **Luna, default reasoning** (nothing sent): 1 run, to see what high reasoning adds.
+  - **Qwen3.5 4B, thinking on** (Ollama, `num_ctx` 32768, default sampling): 1 run (about 100 calls, 1 to 2 hours).
+  - Sol: not run (no credentials yet); it gets these rules unchanged later.
+  - One retry for an invalid answer; a second invalid answer is scored wrong.
+- **Scores:** for each model and run: right per category (of 25) and over the 100; the share answered `worse`, `repaired`, `same` and `cant_tell` per category (so the step at which damage stops being seen shows); `same_item` "yes" rate; for Luna high, the mean over 3 runs and the share of pairs with the same answer in all 3 runs; tokens (reasoning tokens too), seconds and dollars per call. Baselines: always "worse" (75 of 100) and always "repaired" (25 of 100). Every miss is listed with its reason.
+- **Cost cap:** about 400 Luna calls at about 1,400 in and up to about 1,500 out each, so at most about $0.40; the harness stops if Luna's spend passes $1.00.
+- **Results:** `results/test3/` (`summary.md`, `per_pair.csv`); answers cached in `runs/test3_cache/<model>/run_<n>.json`, so a re-run makes no calls. One line goes into `results/findings.md`.
+
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
 Why: the report page lists cards worst first, so a user can't follow the PDF, can't see where a photo sits on its page, and has no way to get the finished document. The user asked for: walk the report page by page; show which photo is the reference and which is the new one; an Approve button that shows "Approved"; once the report is gone through, a button that makes the same PCA PDF with the new photos in the places of the old ones.

@@ -111,7 +111,8 @@ def ask_json(prompt, images, schema, labels=None, examples=None, system=None):
     answers, with thinking off, instead of Azure. Sampling is the model's default unless REWALK_VLM_TEMPERATURE is set;
     REWALK_VLM_NUM_CTX overrides the context size. REWALK_VLM_THINK=1 turns thinking on (local only; `_usage` then has thinking_chars).
     `examples` (local only): earlier turns {"role", "content", optional "images"} sent before the real messages.
-    `system` (optional): a system message sent first; without it the request is unchanged."""
+    `system` (optional): a system message sent first; without it the request is unchanged.
+    REWALK_VLM_REASONING (Azure only; e.g. "high") sends `reasoning_effort`; unset sends nothing (the model's default)."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
@@ -131,12 +132,16 @@ def ask_json(prompt, images, schema, labels=None, examples=None, system=None):
         content = [{"type": "text", "text": prompt}]
         content += [{"type": "image_url", "image_url": {"url": data_url(im)}} for im in images]
     start = time.time()
+    extra = {"reasoning_effort": os.environ["REWALK_VLM_REASONING"]} if os.environ.get("REWALK_VLM_REASONING") else {}  # unset: the model's default
     resp = _client.chat.completions.create(
-        model=os.environ["AZURE_OPENAI_CHAT_DEPLOYMENT"],
+        model=os.environ["AZURE_OPENAI_CHAT_DEPLOYMENT"], **extra,
         messages=([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": content}],
         response_format={"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}},
     )
     out = json.loads(resp.choices[0].message.content)
     out["_usage"] = {"tokens_in": resp.usage.prompt_tokens, "tokens_out": resp.usage.completion_tokens,
                      "seconds": round(time.time() - start, 2)}
+    details = getattr(resp.usage, "completion_tokens_details", None)
+    if extra and details is not None:  # only with REWALK_VLM_REASONING, so other callers' usage stays as it was
+        out["_usage"]["reasoning_tokens"] = getattr(details, "reasoning_tokens", 0) or 0
     return out
