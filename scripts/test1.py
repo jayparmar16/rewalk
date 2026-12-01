@@ -28,6 +28,8 @@ NEG_SKIP = {"meridian_2018", "payne_2018"}
 N_NEG = 20
 SAME_PICTURE = 0.95  # 32x24 grayscale correlation above this means the same picture
 ALLOW_API = "--allow-api" in sys.argv  # ponytail: without it, a missing cached answer stops the script instead of calling the API
+# The picker prompt Test 1 and Test 1b ran with, frozen here: rewalk/match.py's VLM_PROMPT became the clearer Test 1c prompt.
+VLM_PROMPT_OLD = """Image 1 is a new photo of a building. Images 2 to {n} are candidate photos from an older report, numbered 1 to {k}. Which candidate shows the same building element in the same place as image 1? The item may have changed (damage, repair) and the camera may have moved a little. Answer with the candidate's number, or 0 if none of them shows it."""
 
 
 # ---------- scoring (pure functions, tested in tests/test_test1.py) ----------
@@ -209,7 +211,7 @@ def vlm_picks(queries, tops, qimg, gimg):
         if k not in cache:
             if not ALLOW_API:
                 sys.exit(f"The cache has no VLM answer for {k}, and this would call the API. Re-run with --allow-api if you mean that.")
-            ans = llm.ask_json(match.VLM_PROMPT.format(n=len(ids) + 1, k=len(ids)), [qimg[q["key"]]] + [gimg[g] for g in ids], match.VLM_SCHEMA)
+            ans = llm.ask_json(VLM_PROMPT_OLD.format(n=len(ids) + 1, k=len(ids)), [qimg[q["key"]]] + [gimg[g] for g in ids], match.VLM_SCHEMA)
             cache[k] = ans
             jsave("vlm.json", cache)
             print(f"  VLM {len(cache)}: {q['key']} -> {ans['choice']}", flush=True)

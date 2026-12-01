@@ -36,7 +36,7 @@ DISTRACTOR_PDFS = ["barrett_2021", "gw_middle_2021", "jh_johnson_2018", "lyles_c
                    "mpd4d_2014", "mpd5d_2014", "one_judiciary_2014", "transportation_2021"]
 ALLOW_API = "--allow-api" in sys.argv
 LUNA_CAP = 200  # calls, retries included
-QWEN = {"REWALK_VLM_BASE_URL": "http://localhost:11434/v1", "REWALK_VLM_MODEL": "qwen3.5:4b"}
+QWEN = {"REWALK_VLM_BASE_URL": "http://localhost:11434/v1", "REWALK_VLM_MODEL": "qwen3.5:4b", "REWALK_VLM_TEMPERATURE": "0"}  # temperature 0 as in the run that is cached
 DRAWS, SEED = 2000, 0
 PICKERS = {"first": "first choice", "lg": "LightGlue", "luna": "Luna (gpt-6-luna)", "qwen": "Qwen3.5 4B"}
 GALLERIES = {"meridian": "Meridian", "dist": "Meridian + distractors"}
@@ -222,7 +222,7 @@ def vlm_picks(name, queries, tops, qimg, gimg, allow, ask=None, cap=None):
         return ask(*args)
     for i, q in enumerate(todo, 1):
         ids = tops[q["key"]]
-        a = ask_twice(counted, match.VLM_PROMPT.format(n=len(ids) + 1, k=len(ids)), [qimg[q["key"]]] + [gimg[g] for g in ids])
+        a = ask_twice(counted, test1.VLM_PROMPT_OLD.format(n=len(ids) + 1, k=len(ids)), [qimg[q["key"]]] + [gimg[g] for g in ids])
         cache[key(q)] = a
         jsave(f"vlm_{name}.json", cache)
         print(f"  {name} {i}/{len(todo)}: {q['key']} -> {a['choice']}{' (invalid twice)' if a['invalid'] else ''} ({a['_usage']['seconds']:.1f} s)", flush=True)

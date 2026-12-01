@@ -5,6 +5,7 @@ import json
 import os
 import time
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -37,11 +38,35 @@ _client = None  # the Azure client only; the local (Ollama) mode below makes no 
 LOCAL_CTX = 16384  # ponytail: Ollama loads the model's full 262144-token context by default (10 GB, half on the CPU); 6 images fit easily in 16k
 
 
+def local_options():
+    """Ollama options: num_ctx LOCAL_CTX unless REWALK_VLM_NUM_CTX is set; temperature only if REWALK_VLM_TEMPERATURE is set
+    (unset = the model's own default sampling, as Azure's models have)."""
+    opts = {"num_ctx": int(os.environ.get("REWALK_VLM_NUM_CTX") or LOCAL_CTX)}
+    if os.environ.get("REWALK_VLM_TEMPERATURE"):
+        opts["temperature"] = float(os.environ["REWALK_VLM_TEMPERATURE"])
+    return opts
+
+
+@contextmanager
+def local_model(model, base_url="http://localhost:11434"):
+    """Inside the block ask_json talks to this local Ollama model; afterwards the two variables are put back as they were."""
+    keys = ("REWALK_VLM_BASE_URL", "REWALK_VLM_MODEL")
+    old = {k: os.environ.get(k) for k in keys}
+    os.environ.update(zip(keys, (base_url, model)))
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+
+
 def _ask_local(base_url, model, prompt, images, schema):
     """Ollama's own /api/chat. The OpenAI-style /v1 endpoint takes the schema and `reasoning_effort: none`, but cannot set the
     context size, so with this machine's OLLAMA_CONTEXT_LENGTH the model loads with 262144 tokens of context and spills to the CPU (very slow)."""
     body = {"model": model, "stream": False, "think": False, "format": schema,  # think off; the schema is enforced
-            "options": {"num_ctx": LOCAL_CTX, "temperature": 0},
+            "options": local_options(),
             "messages": [{"role": "user", "content": prompt, "images": [data_url(im).split(",", 1)[1] for im in images]}]}
     host = base_url.rstrip("/").removesuffix("/v1")  # accepts http://localhost:11434 or http://localhost:11434/v1
     req = urllib.request.Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
@@ -58,7 +83,8 @@ def ask_json(prompt, images, schema):
     """Ask the VLM `prompt` about PIL `images`; returns a dict matching `schema`,
     plus `_usage` = {tokens_in, tokens_out, seconds}.
     If REWALK_VLM_BASE_URL and REWALK_VLM_MODEL are set (e.g. http://localhost:11434 and qwen3.5:4b), a local Ollama model
-    answers, with thinking off, instead of Azure."""
+    answers, with thinking off, instead of Azure. Sampling is the model's default unless REWALK_VLM_TEMPERATURE is set;
+    REWALK_VLM_NUM_CTX overrides the context size."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
