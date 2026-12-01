@@ -48,6 +48,17 @@ Photos can be JPEG, PNG or HEIC. A photo needs a stored date (EXIF). Photos with
 
 A run that fails on the command line leaves no folder behind.
 
+## How the report is read
+
+`rewalk/pdf.py` takes every embedded image of the PDF and keeps the real photos:
+
+- An image needs at least 150 px on each side and must not be 1-bit (a mask). Smaller images (icons, bullets) and narrow portrait photos under 150 px wide are skipped. Lowering the limit to 100 px (with a longest side of at most 3 times the shortest) would add 37 real photos on the 11 test PDFs; it is not done yet (see `plan.md`).
+- Byte-identical images merge, and so do near-duplicates: images whose 32x24 grayscale correlation is 0.99 or more (a PDF often shows one photo twice, recompressed). A merged photo keeps every page it is on and the text of all those pages; the image shown is the first copy's. On the Meridian PDF 453 images become 225 photos.
+- A picture on 6 or more pages is a logo and is dropped (real photos were seen on up to 5 pages, logos on 7 or more).
+- An image that is at least 60% pure white (a chart, table, label or plan) is dropped.
+
+`results/reader_check.md` has the counts for each of the 11 PDFs in `data/reports`. `mpd5d_2021` has no embedded photos (its photo frames are empty), so it gives 0 photos.
+
 ## Web app
 
 ```
@@ -63,7 +74,7 @@ The home page has a form and a list of runs:
 - The list shows every run in `runs/`, newest first, with its state (queued, running, done, failed), its counts and a link to `report.html`. Runs made on the command line are listed too. The list is read from disk, so it survives a restart.
 - A failed run shows its error. If the app stops while a run is queued or running, that run shows as failed ("interrupted: the app stopped") the next time the app starts.
 
-Each web run also saves `status.json` in its folder: the state, the options, the progress lines, the error if any, and the times. It is written through a temp file and swapped in, so a reader never sees half of it. It holds no keys. The API is `POST /api/runs`, `GET /api/runs` and `GET /api/runs/<id>`; the run folders are served at `/runs/<id>/`. The page is `rewalk/static/index.html`.
+Each web run also saves `status.json` in its folder: the state, the options, the progress lines, the error if any, and the times. It is written through a temp file and swapped in, so a reader never sees half of it. It holds no keys. The API is `POST /api/runs`, `GET /api/runs` and `GET /api/runs/<id>`; the run folders are served at `/runs/<id>/`. The page is `rewalk/static/index.html`. It has drop areas for the PDF and the photos, a progress bar and a log that follows the newest line, a state badge on each run, light and dark themes, and it works on a phone-width screen.
 
 ## What a run saves
 
@@ -78,7 +89,7 @@ runs/<date-time>/
   report.html                         open this one
 ```
 
-`report.html` shows each replaced report photo (PDF page, old image, new image, verdict). Below that it lists set-aside photos, photos with no match, older photos beaten by a newer one, and report photos with no new photo. All paths in it are relative, so the folder can be moved.
+`report.html` shows summary counts, verdict filter buttons (they need JavaScript; without it every card shows) and one large card for each replaced report photo (PDF page or pages, old image, new image, verdict), worst first. It prints cleanly and links back to the runs list. Below that it lists set-aside photos, photos with no match, older photos beaten by a newer one, and report photos with no new photo. All paths in it are relative, so the folder can be moved.
 
 ## Tests and notebook
 
@@ -121,6 +132,7 @@ uv run python scripts/test1.py
 - It writes to `results/test1/`: `summary.md` (all the tables), `per_photo.csv` (one row per scored photo), `calibration.csv`, and `negatives.txt` (the 20 other-building photos used as "no match" examples). The files hold names and ids only, no images.
 - Everything slow is cached in `runs/test1_cache/` (the report photos, the embeddings, the LightGlue counts and the 162 VLM answers; gitignored). A second run reads the caches, makes no API calls, takes a few seconds and writes the same files. Delete a cache file to redo that part.
 - The scoring functions are tested in `tests/test_test1.py` (`uv run pytest -q`).
+- **It keeps the old reader** (`near_dup=False`: exact merge only, logos on 3 or more pages, no white filter), because the caches and cutoffs were made on it. It stops instead of calling the API when an answer is missing from the cache, unless you pass `--allow-api` (`uv run python scripts/test1.py --allow-api`).
 
 ## Test 2
 
@@ -137,3 +149,4 @@ uv run python scripts/test2.py
 - **Cache:** matching is saved in `runs/test2/match/` (one run per set) and every answer in `runs/test2/luna/` (`run_<k>/<set>/verdicts.json`, `wrong_photo.json`); both are gitignored. A second run makes only the calls that are missing.
 - **Re-run for free:** with the caches in place, run the same command. It makes no API call, takes a few seconds and rewrites `results/test2/` (`summary.md`, `per_photo.csv`, `wrong_photo.csv`) with identical files. To be sure nothing can call out, set invalid `AZURE_OPENAI_CHAT_*` values in the environment first (the script doesn't override values that are already set), then check that `calls` in `runs/test2/luna/meta.json` hasn't changed. Delete a cache file to redo that part.
 - The scoring functions and the call budget are tested in `tests/test_test2.py` (`uv run pytest -q`).
+- **It keeps the old reader too** (`near_dup=False`), and needs `--allow-api` to make any API call. Without that flag it stops when the cache is missing an answer, so a re-run can't spend money by mistake.
