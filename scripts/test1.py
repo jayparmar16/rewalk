@@ -126,7 +126,7 @@ def acceptable_ids(old_path, gal, gal_thumbs, groups):
     """The report photo ids that are the same picture as the file at old_path (relative to the repo), with their near-duplicates."""
     full = ROOT / old_path
     sha, t = sha256(full), thumb(Image.open(full))
-    hits = [p["id"] for p, g in zip(gal, gal_thumbs @ t) if p["source_sha256"] == sha or g > SAME_PICTURE]
+    hits = [p["id"] for p, g in zip(gal, gal_thumbs @ t) if sha in p.get("source_sha256s", [p["source_sha256"]]) or g > SAME_PICTURE]  # Test 1b's reader merges copies and lists all their hashes
     return set().union(*(groups[h] for h in hits)) if hits else set()
 
 
@@ -265,7 +265,7 @@ def main():
     print(f"{len(cal)} calibration photos ({len(cal) - N_NEG} set_1 + {N_NEG} negatives), {len(scored)} scored photos")
 
     # ----- step 1: each embedder -----
-    names = list(match.EMBEDDERS)
+    names = ["clip", "dinov2", "megaloc"]  # Test 1 is fixed to these three; Test 1b adds siglip2 to match.EMBEDDERS
     keys = gid + [q["key"] for q in qs]
     for name in names:
         vecs = embed_all(name, gimgs + [qimg[q["key"]] for q in qs], keys)
