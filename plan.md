@@ -580,6 +580,27 @@ What is left from the plan:
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
 
+### Test 1e rules: thinking on and one worked example for local VLMs (fixed before running, 2026-12-01)
+
+Why: in Test 1d the local models answered with thinking off and the answer first (about 7 tokens out), while Luna spends about 212 tokens out per picker call, so it reasons before it answers. Small models may also need to see one solved example. Test 1e checks both on 10 photos. Tests 1 to 1d and their results stay as they are. These rules are not changed after the results are in.
+
+- **Models:** Qwen3.5 4B (`qwen3.5:4b`) and Gemma 4 12B (`gemma4:12b-it-qat`).
+- **Two setups per model and task:**
+  - **T:** thinking on, and the reason comes first in the answer.
+  - **TE:** T plus one worked example before the real question.
+- **Local settings:** `/api/chat`, `think: true`, the schema as `format`, `num_ctx` 32768, the model's default sampling, one retry for an invalid answer (then "no match" or a failed verdict). Every message holds one image: Gemma 4 on Ollama 0.40.18 sees only one image when a message holds several (Test 1d). If a model spills to the CPU at 32768, use 16384 and say so. If Ollama refuses `think: true` for a model, that model runs with thinking off and it is said so.
+- **Picker task.** The Test 1d letter prompt, labels and candidates, unchanged, with the schema `{"reason": string, "choice": "A".."{last}" or "none"}`, strict, with `reason` first.
+  - **Example (TE):** the first set_1 mild or hard real photo (sorted by key) whose right report photo is in its Test 1b top 5. Its right candidate is moved to position C (swapped with whatever is there), so the example does not teach "answer A". It is sent as past turns: the labelled images and the question as user messages, then an assistant message `{"reason": "The new photo shows the same building element as Candidate C, in the same place, from a slightly different angle.", "choice": "C"}`.
+  - **Check photos:** the first 10 of Test 1c's 20 (in the order they were sampled).
+  - **Pass:** 5 or more of 10 right.
+- **Verdict task.** The Test 2 verdict prompt text, unchanged. Each image is its own message, with `Image 1:` before the old photo and `Image 2:` before the new one, then the prompt as the last user message. The schema is `{reason, same_item, verdict}`, in that order, strict.
+  - **Example (TE):** the first set_1 real photo (sorted by set, then name) whose match in `runs/test2/match` is right and whose `expected_verdict` is "repaired", with its own page text. It is sent as past turns, with the assistant message `{"reason": "The same building element in the same place; the damage in the old photo has been fixed in the new one.", "same_item": "yes", "verdict": "repaired"}`.
+  - **Check photos:** 10 real photos from set_2 and set_3 (all levels) whose match in `runs/test2/match` is right, picked with `random.Random(0).sample(sorted(keys), 10)`. They are scored against `expected_verdict`, beside Luna's run 1 answers on the same 10 (from the cache, free) and the always-"same" baseline.
+  - **Worth a full run:** 7 or more of 10, and no more than 1 behind Luna on the same 10. The full Test 2 run with thinking is **not** part of Test 1e: its time is estimated and the user decides.
+- **Step 2, picker on all 162 scored photos:** each model's best passing picker setup (more right; a tie goes to T) runs, reported as in Test 1d beside the first choice (97/108) and Luna (102/108). If the measured time says it would take more than 3 hours for a model, stop and ask the user.
+- **Report:** right counts, answer counts, seconds and tokens out per call, and how often thinking ran into the context limit.
+- **The app is not changed.** **Cost:** no paid calls.
+
 ### Test 1d rules: lettered candidates, Gemma 4 and local verdicts (fixed before running, 2026-12-01)
 
 Why: in Test 1c, Qwen3.5 4B still answered the image number (3 of 20). Test 1d drops the numbers altogether: each candidate gets a text label right before its image, and the answer is a letter. Gemma 4 12B is checked too, and both local models get the Test 2 verdict test. Tests 1, 1b and 1c and their results stay as they are. These rules are not changed after the results are in.
