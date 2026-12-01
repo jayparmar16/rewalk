@@ -199,3 +199,15 @@ uv run python scripts/test2.py --model gemma4:12b-it-qat
 - `llm.ask_json(..., labels=[...])` sends each label right before its image (one message per image with Ollama, interleaved parts in one message with Azure). Without `labels` the requests are unchanged.
 - `scripts/test2.py --model <tag>` needs no `--allow-api` (local calls are free), uses one worker and a cap of 1200 calls; Luna's run (no flag) is unchanged.
 - Tests: `tests/test_test1d.py` and `tests/test_test2.py` (`uv run pytest -q`).
+
+## Test 1e
+
+Test 1e gives the two local models (Qwen3.5 4B, Gemma 4 12B) thinking, with the reason first in the answer (**T**), and thinking plus one worked example shown as earlier turns (**TE**). It checks a picker task on 10 photos and a verdict task on 10 real photos, then runs the best passing picker setup on all 162 scored photos if that takes under 3 hours. Rules and results: `plan.md` ("Test 1e rules", "Test 1e: done"). Short version: picker on 10 photos, Qwen T 8, TE 6, Gemma T 6, TE 5 (but "always A" gets 10 of 10 on those photos); verdicts on 10 photos, Qwen T 7, TE 3, Gemma T 0 (it answered `cant_tell` every time because it saw only one of the two photos), TE 7, against Luna 8 and always "same" 4. Step 2, Gemma T on all 162: 59 of 108 mild and hard right (54.6%; Test 1d without thinking 58, first choice 97, Luna 102). Qwen's step 2 was not run (about 3.3 h, over the limit; about 18 answers are cached). Thinking is slow (14 to 84 s per call) and does not make the local models usable.
+
+```
+uv run python scripts/test1e.py                         # Ollama running, both models pulled; no paid call; a re-run uses the cache
+uv run python scripts/test1e.py --fit                   # only the fit check and a time estimate
+```
+
+- Results: `results/test1e/` (`summary.md`, `picker_step1.csv`, `verdict_step1.csv`, `per_photo.csv`). Caches (gitignored): `runs/test1e_cache/`; a cache made with other settings or messages must be removed first.
+- New in `rewalk/llm.py` (local models only; without these options the requests are unchanged): `llm.local_model(model, think=True)` (or `REWALK_VLM_THINK=1`) turns thinking on and adds `thinking_chars` to `_usage`; `llm.ask_json(..., examples=[{"role", "content", "images"}])` sends earlier turns before the real messages; `llm.ContextFull` is raised when Ollama stops with `done_reason: "length"` (the context ran out). `REWALK_VLM_NUM_CTX` still sets the context size (Test 1e uses 32768).

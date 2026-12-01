@@ -759,7 +759,7 @@ HOWTO_TESTS = [  # (test, the question it asked, what it changed)
     ("Test 1b", "Same question, made harder: 701 photos from 8 other reports added as look-alike traps.", "Added SigLIP 2 and the local Qwen model. MegaLoc + first choice stays the free default; Luna picks best."),
     ("Test 1c", "Qwen answered the image number instead of the candidate number. Does a clearer prompt fix it?", "Only the prompt changed. It didn't fix it (3 of 20)."),
     ("Test 1d", "Label the candidates A to E instead. And how do Qwen and Gemma do on verdicts?", "Letters helped Gemma a bit; both local models were far behind on verdicts."),
-    ("Test 1e", "Let the local models think before answering, and show them one solved example. Does that help?", "Running or recently done: see its page."),
+    ("Test 1e", "Let the local models think before answering, and show them one solved example. Does that help?", "Thinking did not help: Gemma 54.6% on the 162 photos (first choice 89.8%); 10-photo verdict checks too small to trust."),
     ("Test 2", "Step 6: how often is the verdict (same / worse / repaired) right? The whole tool runs 3 times on 9 photo sets.", "Luna: 79.4% right. Always saying 'same' would get 33.8%."),
     ("Test 2 local", "The same verdict test with Qwen and Gemma on this PC.", "Both at or below always saying 'same' (thinking off)."),
 ]
