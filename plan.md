@@ -739,6 +739,32 @@ Why: the report page lists cards worst first, so a user can't follow the PDF, ca
 - photos that match nothing in the report (they are listed, not added to the PDF);
 - Round 2's slider and compare features.
 
+### Report page round 2: done (2026-12-01)
+
+**Built.**
+- **Reader** (`rewalk/pdf.py`): each report photo has `places` (page, image xref, rectangle in PDF points) for every copy, merged near-duplicates included; `results.json` has `page_sizes`. `read_report` gives the same photos, ids, order and image bytes as before (checked on the Meridian PDF, near-duplicates on and off: 453 and 225 photos); it only adds the new fields.
+- **Report page** (`rewalk/web_report.py`): the default view is Pages. It shows only the pages that have a replaced photo, in page order, with a strip of page buttons (p29 ✓ / ●), a progress bar and "Next undecided". On the left is the page image with each photo outlined and numbered; on the right is one panel per photo with the reference and the new photo, the verdict, Approve (A), Keep old photo (K), Not this one, Undo and a note. The left and right arrow keys change the page. The summary, set-aside, no-match and the rest moved to an Overview tab. The static report opened from disk stays read-only.
+- **Decisions** use the existing review statuses and API, with no new storage (approve is `accepted`, or `changed`; keep is `wrong_match` with `none`; re-pick is `wrong_match` with another photo).
+- **Updated PDF** (`rewalk/pdf_update.py`; `POST` and `GET /api/runs/<id>/pdf`, `GET .../report_updated.pdf`). It reads `inputs/report.pdf` and writes `report_updated.pdf` and `report_updated.json` in the run folder; the original is never written. Each new photo is centre-cropped to the old photo's shape, cut to at most 150 dpi at its printed size (JPEG quality 85) and written into the old image object, so every place that draws it changes and position and size stay. Each swapped photo gets "Photo updated <date>" under it (or on a light band over its bottom edge if there is text there), and the last page(s), "Updated photos", list page(s), item, old and new date, AI verdict and decision.
+- **409 rules:** photos still undecided (the message counts them), two new photos for one report photo (named), every photo kept, no replaced photos, a run without `places` ("re-run this report"), no `report.pdf`.
+
+**Checks.**
+- `uv run pytest -q`: 165 passed (13 in `tests/test_pdf_update.py`: reader places, swap at every place, text and page count unchanged, kept photos byte for byte, rotated page, soft mask, decisions, button rules, re-pick, conflict, all kept, old runs, Host and Origin, unknown run).
+- Edge through Playwright on the Meridian PDF with `data/test_set/set_2` (verdicts off, MegaLoc, own port): page order, outline counts, Approve, Keep, re-pick and Undo, the keys A, K and the arrows (ignored while typing a note), a note, a reload (decisions and note kept), the button blocked until 26 of 26 were decided, the conflict message (p035_1 re-picked to the approved p029_1), making and downloading the PDF, and "Decisions changed since: make it again". 0 console errors apart from the expected 409 of the conflict test; no sideways scroll at 1366 and 390 px; dark mode fine.
+- PDF diff at 144 dpi: 221 pages became 223; no changed pixel outside the replaced photos and the line under them; the text and the 36 outline entries are the same; 52 "Photo updated" lines for 52 places; the original file is unchanged.
+
+**Decisions made while building.**
+- Each copy of a photo is a separate image object in the PDF, so each is swapped and cropped to its own shape; a picture drawn at different shapes is cropped to the first and noted.
+- `page.replace_image` is not used: it leaves a second copy of the JPEG in the file (7.7 MB became 18.7 MB). The JPEG is written into the old image object instead.
+- A re-pick sends the new photo to the report photo the reviewer chose; the AI verdict was for the first match, and the panel says so.
+- Pages view: the page image is sticky while the cards scroll and is no taller than the window; the page strip wraps.
+
+**Risks.** An image with a soft mask (`smask`) loses the mask (the new photo has none). An image drawn rotated or mirrored, or on a rotated page, is skipped and listed in the notes (button message and last page); none occurred in the Meridian PDF. A logo is never replaced (logos are dropped from the photo list). Making the PDF for 26 photos takes about 2 s.
+
+**PDF size.** Meridian original 7.66 MB; first build 18.7 MB (two copies of each new JPEG, 200 dpi, quality 90); now 10.5 MB (1.38 times the original; 150 dpi, quality 85, one copy; the report's own photos are about 100 dpi).
+
+**Left.** The static CLI report has no PDF button (the web app only). The AI verdict is not re-run after a re-pick. Not tried with a verdicts run or with a report that has rotated photos. The user has not yet looked at the final layout.
+
 ### Severity photo set: minor and moderate damage (plan, 2026-12-01)
 
 Why: every "worse" test photo shows heavy damage that is easy to see (the edit prompt said "The damage must be easy to see"), so Test 2 never asks whether a model notices small changes. Real re-walks mostly find early wear. This adds two smaller steps of damage, so "worse" becomes a 3-step scale: **minor, moderate, severe** (severe = today's "worse").
@@ -752,6 +778,7 @@ Why: every "worse" test photo shows heavy damage that is easy to see (the edit p
 - **Cost:** shown before any paid call (about 440 tokens in and 1,940 out per image in the v3 set).
 - **Then a verdict test (Test 3)** on the 26 report photos x same, minor, moderate, severe and repaired (130 pairs), with its own rules written first. The share answered "worse" at each step shows how small a change the model can catch.
 - **Hard photos are left out of verdict tests from now on** (the user: not realistic). They stay in matching tests.
+- **"same" is left out of verdict scores from now on** (the user, 2026-12-01): the AI-made "same" photos are re-drawn and not truly unchanged (e.g. the paving pavers move), so a "worse" answer on them can be right. Verdict tests score minor, moderate, severe and repaired only; repaired is always shown beside them, since it is the only check left against a model that leans to "worse". The "same" photos stay in the matching tests.
 
 ### Test 1f rules: a fairer cutoff for MegaLoc's #1 (fixed before running, 2026-12-01)
 

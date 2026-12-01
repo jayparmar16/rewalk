@@ -88,6 +88,14 @@ A finished run's `report.html` opened from the app (`/runs/<id>/report.html`) is
 - **CSV.** "Download CSV" gives `rewalk_<id>.csv` (UTF-8 with a BOM, so Excel reads it), one row per replaced photo with 15 columns: report photo, item, pages, old image, new photo, match score, AI same item, AI verdict, AI reason, needs review because, review, reviewer verdict, re-picked match, note, reviewed at. A cell that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so a formula in the PDF text or in a note stays text.
 - **API.** `GET /api/runs/<id>/review` returns the saved reviews; `POST` takes `{report_photo, status: accepted|changed|wrong_match|clear, verdict, match, note}` (`clear` removes the review). `verdict` goes only with `changed` (one of same, worse, repaired, cant_tell); `match` only with `wrong_match` and must be `none` or an id from that photo's top 5; the photo must be one the run replaced. Errors: 422 for a wrong type or too long a note, 400 for the rules above, 409 for a run that is not done, 404 for an unknown run. `GET /api/runs/<id>/export.csv` is the CSV. A run id is only compared with the folder names; it is never made into a path. The Host and Origin checks cover these routes too.
 
+### Pages view and the updated PDF
+
+The default view of a web run's `report.html` is **Pages**. **Overview** has the summary, the set-aside, no-match and newer-photo lists, and the CSV link.
+
+- **Pages.** Only the pages that have a replaced photo are shown, in page order. A strip of page buttons (p29 ✓ means every photo on it is decided, ● not yet), a progress bar ("3 of 26 decided") and "Next undecided" help you move. For each page, the PDF page is on the left with each replaced photo outlined and numbered (it stays in view while you scroll the photo cards), and one panel per photo is on the right: the report photo ("In the report, 2018") next to the new photo, the verdict and the buttons. **Approve** (key A) shows a green Approved badge, **Keep old photo** (K) a grey Kept badge, **Not this one** opens the top 5 for a re-pick, **Undo** clears the decision, and a note can be saved. The left and right arrow keys change the page. Decisions are saved as in the review above.
+- **Make updated PDF.** The button works only when every replaced photo has a decision ("7 photos still to decide" until then). It copies `inputs/report.pdf` (never changed) to `report_updated.pdf` in the run folder, with each approved new photo in the place of the old one, at every place the old photo is printed. A re-picked photo goes in at the report photo the reviewer chose. The new photo is centre-cropped to the old photo's shape and cut to at most 150 dpi, so the file is about 1.4 times the original. Each swapped photo has a small "Photo updated <date>" line under it, and the last page(s), "Updated photos", list each one (pages, item, old and new date, AI verdict, decision). Then "Download updated PDF" appears with the time it was made; if you change a decision, it says to make it again. It refuses (409, with the reason shown in the page) when photos are undecided, when two new photos were picked for one report photo, when every photo was kept, or for a run made before this feature (re-run it). An image with a soft mask loses the mask, and one drawn rotated or mirrored is left as it was and listed in the notes.
+- **API.** `POST /api/runs/<id>/pdf` makes it (returns `{photos, places, skipped, at}`), `GET /api/runs/<id>/pdf` says when it was made (`{}` if never), and `GET /api/runs/<id>/report_updated.pdf` downloads it. The Host and Origin checks cover them.
+
 ## What a run saves
 
 ```
@@ -98,6 +106,7 @@ runs/<date-time>/
   photos/                             a small JPEG of every new photo
   results.json                        everything the report shows
   review.json                         reviewer decisions (web app, written on the first review)
+  report_updated.pdf, .json           the updated PDF and when it was made (web app, after "Make updated PDF")
   status.json                         state and progress (web app runs only)
   report.html                         open this one
 ```
