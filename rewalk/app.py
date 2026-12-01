@@ -1,9 +1,12 @@
 """The local web app: python -m rewalk.app  (http://127.0.0.1:8000). One user, no login."""
 import argparse
+import csv
+import io
 import json
 import os
 import re
 import shutil
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
@@ -11,10 +14,12 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from . import pipeline
+from .verdict import VERDICT
 
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -53,6 +58,21 @@ def write_json(path, data):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
     os.replace(tmp, path)
+
+
+class Review(BaseModel):
+    """One reviewer decision. `clear` takes the review away. Field checks that need results.json are in the endpoint."""
+    report_photo: str
+    status: Literal["accepted", "changed", "wrong_match", "clear"]
+    verdict: str | None = None
+    match: str | None = None  # a report photo id from the row's top 5, or "none"
+    note: str = Field("", max_length=2000)
+
+
+def csv_cell(x):
+    """A text cell that starts with = + - @ (or a tab or CR) is a formula to Excel; a leading ' makes it text."""
+    x = "" if x is None else x
+    return "'" + x if isinstance(x, str) and x[:1] in ("=", "+", "-", "@", "\t", "\r") else x
 
 
 def save_upload(upload, dest):
@@ -172,6 +192,8 @@ def make_app(runs=Path("runs"), port=None):
         rows = [r for d in runs.iterdir() if d.is_dir() and (r := info(d))]
         for r in rows:  # the list only needs the last message; /api/runs/<id> has all of them
             r["progress"] = r["progress"][-1:]
+            if r["state"] == "done":  # the home page shows "reviewed N of M"
+                r["reviewed"] = len(read_reviews(runs / r["id"]))
         # ponytail: the page polls this once a second; if there are hundreds of runs, add paging or only poll the active one.
         return sorted(rows, key=lambda r: r["created"], reverse=True)
 
@@ -181,6 +203,72 @@ def make_app(runs=Path("runs"), port=None):
         if d is None or (st := info(d)) is None:
             raise HTTPException(404, "No such run.")
         return st
+
+    def done_run(rid):
+        """(folder, results) of a finished run. Never builds a path from user text."""
+        d = next((d for d in runs.iterdir() if d.name == rid and d.is_dir()), None)
+        if d is None or (st := info(d)) is None:
+            raise HTTPException(404, "No such run.")
+        if st["state"] != "done":
+            raise HTTPException(409, "The run is not done yet.")
+        try:
+            return d, json.loads((d / "results.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise HTTPException(409, "The run has no results.")
+
+    def read_reviews(d):
+        try:
+            return json.loads((d / "review.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    # ponytail: one lock for every run's review.json; it is read, changed and swapped in, so two saves can't lose each other.
+    review_lock = threading.Lock()
+
+    @app.get("/api/runs/{rid}/review")
+    def get_review(rid: str):
+        d, _ = done_run(rid)
+        return read_reviews(d)
+
+    @app.post("/api/runs/{rid}/review")
+    def post_review(rid: str, r: Review):
+        d, res = done_run(rid)
+        row = next((x for x in res["replaced"] if x["report_photo"] == r.report_photo), None)
+        if row is None:
+            raise HTTPException(400, "That photo was not replaced in this run.")
+        if (r.status == "changed") != (r.verdict is not None) or r.verdict not in (None, *VERDICT):
+            raise HTTPException(400, f"A changed review needs a verdict (one of {', '.join(VERDICT)}); the others must not have one.")
+        if r.match is not None and r.status != "wrong_match":
+            raise HTTPException(400, "Only a wrong_match review can name a match.")
+        if r.match not in (None, "none", *(t["id"] for t in row.get("top", []))):
+            raise HTTPException(400, "The match must be one of the row's candidates, or none.")
+        with review_lock:
+            reviews = read_reviews(d)
+            if r.status == "clear":
+                reviews.pop(r.report_photo, None)
+            else:
+                reviews[r.report_photo] = {**r.model_dump(exclude={"report_photo", "status"}, exclude_none=True),
+                                           "status": r.status, "at": now()}
+            write_json(d / "review.json", reviews)
+        return reviews.get(r.report_photo, {})
+
+    @app.get("/api/runs/{rid}/export.csv")
+    def export_csv(rid: str):
+        d, res = done_run(rid)
+        reviews, photos = read_reviews(d), {p["id"]: p for p in res["report"]["photos"]}
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(["report photo", "item", "pages", "old image", "new photo", "match score", "AI same item", "AI verdict",
+                    "AI reason", "needs review because", "review", "reviewer verdict", "re-picked match", "note", "reviewed at"])
+        for r in res["replaced"]:
+            old, v, rv = photos[r["report_photo"]], r["verdict"] or {}, reviews.get(r["report_photo"], {})
+            w.writerow([csv_cell(x) for x in (
+                r["report_photo"], old.get("caption", ""), ", ".join(map(str, old["pages"])), old["path"], r["name"],
+                round(r["score"], 4), v.get("same_item"), v.get("verdict"), v.get("reason") or v.get("error"),
+                "; ".join(r.get("flags", [])), rv.get("status", ""), rv.get("verdict"), rv.get("match"), rv.get("note"), rv.get("at"))])
+        # the BOM makes Excel read it as UTF-8
+        return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="rewalk_{rid}.csv"'})
 
     @app.get("/")
     def home():

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from conftest import noise, save_jpg
 
-from rewalk import match
+from rewalk import match, pipeline
 from rewalk.pipeline import run
 
 
@@ -106,3 +106,75 @@ def test_report_html_has_summary_filters_pages_and_escapes_everything(tmp_path):
     assert '<li><b>4</b><span>Replaced</span>' in html and '<li><b>1</b><span>Worse</span>' in html and '<li><b>2</b><span>No verdict</span>' in html
     assert 'data-f="worse"' in html and 'data-f="cant_tell"' in html and "<button" in html and 'data-f="none"' in html
     assert html.index('data-v="worse"') < html.index('data-v="same"') < html.index('data-v="none"')  # worst first
+
+
+def test_results_keep_the_top_5_flags_and_usage(pdf_path, tmp_path, monkeypatch):
+    monkeypatch.setitem(match.CUTOFF["first"], "fake", 0.9)
+    monkeypatch.setattr(pipeline, "PRICE_IN", 1e5)  # $ per 1M tokens, so the sum below is easy to read
+    monkeypatch.setattr(pipeline, "PRICE_OUT", 2e5)
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    save_jpg(noise(1), photos / "a.jpg", "2026:11:15 12:00:00")
+    save_jpg(noise(99), photos / "stranger.jpg", "2026:11:14 12:00:00")
+
+    def ask(prompt, images, schema):  # the picker's answers carry usage too
+        a = fake_ask(prompt, images, schema)
+        return {**a, "_usage": {"tokens_in": 100, "tokens_out": 1, "seconds": 0.5}} if "choice" in schema["properties"] else a
+    res = run(pdf_path, photos, tmp_path / "run", embedder=fake, picker="vlm", ask=ask, progress=lambda m: None)
+    row = res["replaced"][0]
+    ids = [p["id"] for p in res["report"]["photos"]]
+    assert row["report_photo"] == "p001_1" and [t["id"] for t in row["top"]][0] == "p001_1" and set(t["id"] for t in row["top"]) <= set(ids)
+    scores = [t["score"] for t in row["top"]]
+    assert len(scores) == 4 and scores == sorted(scores, reverse=True) and all(isinstance(s, float) for s in scores)
+    assert all(len(r["top"]) == 4 for r in res["newer_found"] + res["no_match"] + res["replaced"])
+    assert row["flags"] == []
+    u = res["usage"]  # 2 picker calls (one per usable photo) + 1 verdict
+    assert (u["calls"], u["tokens_in"], u["tokens_out"]) == (len(res["replaced"]) + 2, 100 * 2 + 10 * len(res["replaced"]), 2 + 5 * len(res["replaced"]))
+    assert u["dollars"] == round((u["tokens_in"] * 1e5 + u["tokens_out"] * 2e5) / 1e6, 4) and u["run_seconds"] >= 0
+    assert json.loads((tmp_path / "run" / "results.json").read_text())["usage"] == u
+
+
+@pytest.mark.parametrize("score, v, picker, why", [
+    (0.25, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", ["match score is close to the cutoff"]),  # < 1.5 * 0.1889
+    (0.30, {"same_item": "yes", "verdict": "worse", "reason": "x"}, "first", []),
+    (0.30, {"same_item": "unsure", "verdict": "cant_tell", "reason": "x"}, "first", ["AI is not sure it is the same item (unsure)"]),
+    (0.30, {"same_item": "yes", "verdict": "same", "reason": "x"}, "first", ["AI says same (repairs are often missed)"]),
+    (0.30, {"error": "boom"}, "first", ["verdict failed"]),
+    (0.30, None, "first", []),  # verdicts off: nothing was asked
+    (30, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "lightglue", ["few matched points"]),  # < 2 * 21
+    (45, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "lightglue", []),
+    (0.01, {"same_item": "yes", "verdict": "repaired", "reason": "x"}, "vlm", []),  # no score to judge
+])
+def test_needs_review_flags(score, v, picker, why):
+    assert pipeline.flags(score, v, picker, "megaloc") == why
+
+
+def test_report_has_review_controls_hidden_why_match_text_and_escapes_the_caption(tmp_path):
+    from rewalk import web_report
+    evil = "<script>alert(1)</script>"
+    cand = lambda i, s: {"id": i, "score": s}
+    photos = [{"id": "a", "pages": [3], "path": "report_photos/a.jpg", "caption": evil, "text": f"Wall\n\n  Good {evil}"},
+              {"id": "b", "pages": [4], "path": "report_photos/b.jpg", "caption": "Roof, Poor", "text": ""}]
+    v = {"same_item": "yes", "verdict": "same", "reason": "same wall"}
+    res = {"pdf": "r.pdf", "created": "2026-11-30T10:00:00", "report_date": "2018-03-14",
+           "settings": {"embedder": "megaloc", "picker": "first", "verdicts": True},
+           "report": {"photos": photos}, "pages": {},
+           "replaced": [{"report_photo": "a", "name": "n.jpg", "image": "photos/0.jpg", "date": "2026-11-14T12:00:00", "score": 0.3, "verdict": v,
+                         "top": [cand("a", 0.3), cand("b", 0.2)], "flags": ["AI says same (repairs are often missed)"]}],
+           "set_aside": [], "no_match": [], "newer_found": [], "no_new_photo": ["b"],
+           "usage": {"calls": 26, "tokens_in": 30000, "tokens_out": 5000, "seconds": 40.0, "run_seconds": 120, "dollars": 0.0057}}
+    web_report.write_report(res, tmp_path / "report.html")
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "<script>alert(1)" not in html and html.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 2  # the caption (title) and the text
+    assert "innerHTML" not in html
+    assert '<div class="rev" hidden>' in html and 'class="rhead rev" hidden' in html and 'data-act="pick" data-m="b"' in html
+    assert "Why this match" in html and "Report text" in html and "does not re-run the verdict" in html
+    assert 'data-flag=1' in html and 'data-f="flag"' in html and "Needs review (1)" in html
+    assert "26 AI calls, 35k tokens, $0.0057, 2 min" in html
+    assert html.index("Wall\nGood") > 0  # blank lines in the page text are dropped
+
+
+def test_report_css_styles_the_candidate_buttons_and_keeps_the_no_verdict_badge_readable():
+    from rewalk import web_report
+    assert "button.rev" in web_report.CSS  # the "Use this one" buttons carry the rev class themselves
+    assert ".v.none{background:#4b5563;color:#fff}" in web_report.CSS  # the generic .none rule would otherwise grey the text

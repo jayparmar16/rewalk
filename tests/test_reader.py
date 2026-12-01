@@ -101,3 +101,53 @@ def test_the_verdict_prompt_gets_the_text_of_every_page_of_a_merged_photo(twice,
     assert [r["report_photo"] for r in res["replaced"]] == ["p001_1"]
     assert len(prompts) == 1 and "Text of page 1" in prompts[0] and "Text of page 3" in prompts[0]
     assert "report page(s)" in prompts[0]
+
+
+def test_caption_is_the_text_just_below_else_just_above_else_empty(tmp_path):
+    doc = pymupdf.open()
+    rect = pymupdf.Rect(50, 300, 250, 500)
+    for i, (text, y) in enumerate([("Roof membrane, Good", 520), ("Boiler room", 285), ("Far away text", 700)], 1):
+        page = doc.new_page()
+        page.insert_text((50, 30), "Page header far above")
+        page.insert_image(rect, stream=jpeg(picture(20 + i), 90))
+        page.insert_text((50, y), text)
+    doc.set_metadata({"creationDate": "D:20200115093000-05'00'"})
+    doc.save(tmp_path / "caps.pdf")
+    r = read_report(tmp_path / "caps.pdf", tmp_path / "out")
+    assert [(p["id"], p["caption"]) for p in r["photos"]] == [("p001_1", "Roof membrane, Good"), ("p002_1", "Boiler room"), ("p003_1", "")]
+
+
+def test_caption_on_an_iplan_page_is_the_item_and_its_condition(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for y, text in [(90, "Item\nDescription"), (130, "B2011 Exterior Wall Construction\nExterior Brick Wall- New Addition"),
+                    (170, "Condition\nGood"), (210, "Unit Cost\n$37.86")]:
+        page.insert_textbox(pymupdf.Rect(60, y, 400, y + 40), text, fontsize=10)
+    page.insert_image(pymupdf.Rect(60, 260, 260, 460), stream=jpeg(picture(31), 90))
+    page.insert_text((60, 480), "Unit Cost $12")  # the nearest block is not the item, so the item block must win
+    doc.set_metadata({"creationDate": "D:20200115093000-05'00'"})
+    doc.save(tmp_path / "iplan.pdf")
+    assert read_report(tmp_path / "iplan.pdf", tmp_path / "out")["photos"][0]["caption"] == "Exterior Brick Wall- New Addition, Good"
+
+
+def test_caption_changes_nothing_else_the_reader_returns(pdf_path, tmp_path):
+    r = read_report(pdf_path, tmp_path / "out")
+    assert all("caption" in p for p in r["photos"]) and [p["id"] for p in r["photos"]] == ["p001_1", "p002_1", "p004_1", "p005_1"]
+    assert {k for p in r["photos"] for k in p} == {"pages", "source_sha256", "source_sha256s", "id", "path", "text", "caption"}
+
+
+def test_caption_joins_a_wrapped_iplan_description_and_allows_a_slight_overlap(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for y, text in [(90, "Item\nDescription"), (130, "D2014 Sinks\nCommercial Grade Kitchen Sinks, multiple\ncompartments"),
+                    (190, "Condition\nGood")]:
+        page.insert_textbox(pymupdf.Rect(60, y, 400, y + 50), text, fontsize=10)
+    page.insert_image(pymupdf.Rect(60, 260, 260, 460), stream=jpeg(picture(41), 90))
+    page2 = doc.new_page()  # no item block: the caption box starts 1 point inside the photo, a page header ends just above it
+    page2.insert_text((60, 255), "C11 page header")
+    page2.insert_image(pymupdf.Rect(60, 260, 260, 460), stream=jpeg(picture(42), 90), keep_proportion=False)
+    page2.insert_text((60, 471), "Elevator")
+    doc.set_metadata({"creationDate": "D:20200115093000-05'00'"})
+    doc.save(tmp_path / "wrap.pdf")
+    caps = [p["caption"] for p in read_report(tmp_path / "wrap.pdf", tmp_path / "out")["photos"]]
+    assert caps == ["Commercial Grade Kitchen Sinks, multiple compartments, Good", "Elevator"]

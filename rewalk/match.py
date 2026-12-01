@@ -58,6 +58,17 @@ def _dinov2():
     return (lambda ims: proc(images=ims, return_tensors="pt")["pixel_values"]), lambda x: model(pixel_values=x).pooler_output
 
 
+def _siglip2():
+    from transformers import AutoModel, AutoProcessor
+    name = "google/siglip2-so400m-patch14-384"
+    model, proc = AutoModel.from_pretrained(name).to(DEVICE).eval(), AutoProcessor.from_pretrained(name)
+
+    def features(x):
+        out = model.get_image_features(pixel_values=x)
+        return out if torch.is_tensor(out) else out.pooler_output
+    return (lambda ims: proc(images=ims, return_tensors="pt")["pixel_values"]), features
+
+
 def _megaloc():
     from torchvision import transforms as T
     model = torch.hub.load("gmberton/MegaLoc", "get_trained_model", trust_repo=True).to(DEVICE).eval()
@@ -69,6 +80,7 @@ EMBEDDERS = {
     "clip": lambda images: _embed(_clip, images),
     "dinov2": lambda images: _embed(_dinov2, images),
     "megaloc": lambda images: _embed(_megaloc, images),
+    "siglip2": lambda images: _embed(_siglip2, images),  # no entry in CUTOFF yet: Test 1b reports its cutoffs
 }
 
 
@@ -121,7 +133,7 @@ Answer with the candidate's number, or 0 if none of them shows it."""
 
 
 def match(report_images, new_images, embed, picker="first", ask=None, embedder_name="megaloc", cutoff=None):
-    """Returns one dict per new image: {report: index into report_images or None, score: float, top: [indexes]}."""
+    """Returns one dict per new image: {report: index into report_images or None, score: float, top: [indexes], top_scores: [cosine similarity of each]}."""
     vecs = embed(list(report_images) + list(new_images))  # report photos are embedded once, here
     sims = vecs[len(report_images):] @ vecs[:len(report_images)].T
     top = np.argsort(-sims, axis=1)[:, :TOP_K]
@@ -145,7 +157,8 @@ def match(report_images, new_images, embed, picker="first", ask=None, embedder_n
             picks.append((int(t[c - 1]), float(sims[i, t[c - 1]])) if 1 <= c <= len(t) else (None, float(sims[i, t[0]])))
     else:
         raise ValueError(f"unknown picker {picker!r}")
-    return [{"report": j, "score": s, "top": [int(x) for x in t]} for (j, s), t in zip(picks, top)]
+    return [{"report": j, "score": s, "top": [int(x) for x in t], "top_scores": [float(sims[i, x]) for x in t]}
+            for i, ((j, s), t) in enumerate(zip(picks, top))]
 
 
 def newest_wins(matches):

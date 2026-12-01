@@ -172,7 +172,7 @@ function row(r) {
   const state = [el("span", r.state, "badge " + r.state)];
   if (step) state.push(el("div", step, "small"));
   if (r.state === "failed") state.push(el("p", r.error || "failed", "err"));
-  const counts = r.counts ? el("span", `${r.counts.replaced} replaced, ${r.counts.set_aside} set aside, ${r.counts.no_match} no match`) : "";
+  const counts = r.counts ? el("span", `${r.counts.replaced} replaced, ${r.counts.set_aside} set aside, ${r.counts.no_match} no match` + (r.reviewed ? `, reviewed ${r.reviewed}/${r.counts.replaced}` : "")) : "";
   const log = el("button", "Log");
   log.type = "button";
   log.dataset.focus = r.id;

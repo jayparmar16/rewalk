@@ -14,6 +14,9 @@ OLD_LOGO_PAGES = 3  # the same rule before near-duplicates were merged; near_dup
 BLANK = 0.6         # an image with at least this share of pure-white pixels is a chart, table, label or plan, not a photo (real photos: 0.33 at most)
 NEAR_DUP = 0.99     # 32x24 grayscale correlation at or above this: the same picture (true copies >= 0.995, two different charts 0.957)
 MAX_TEXT = 4000     # ponytail: page text is cut here; use a summary if pages get longer
+CAPTION_GAP = 40    # points: a text block must start this close to the photo (below it, else above it) to be its caption
+MAX_CAPTION = 120   # characters
+SLACK = 15          # points: how far a caption box may reach into the photo's bottom edge
 
 
 def report_date(doc, override=None):
@@ -52,6 +55,36 @@ def thumb(im):
     v = np.asarray(im.convert("L").resize((32, 24)), dtype=float).ravel()
     v = v - v.mean()
     return v / (np.linalg.norm(v) + 1e-9)
+
+
+def item_name(page):
+    """iPlan item pages (Meridian, JH Johnson): an "Item / Description" label block, then the item block
+    ("B2011 Exterior Wall Construction" / "Exterior Brick Wall- New Addition"), then "Condition / Good". Returns "Exterior Brick Wall- New Addition, Good"."""
+    blocks = sorted((b for b in page.get_text("blocks") if b[6] == 0), key=lambda b: (b[1], b[0]))
+    texts = [[ln.strip() for ln in b[4].splitlines() if ln.strip()] for b in blocks]
+    for i, t in enumerate(texts[:-1]):
+        if t == ["Item", "Description"] and texts[i + 1]:
+            cond = next((u[1] for u in texts[i + 2:i + 4] if len(u) == 2 and u[0] == "Condition"), "")
+            desc = " ".join(texts[i + 1][1:] or texts[i + 1]).rstrip(", ")  # line 1 is the item code; a long description wraps onto more lines
+            return ", ".join(x for x in (desc, cond) if x)
+    return ""
+
+
+def caption(page, xref):
+    """What the report says about a photo: the item name on an iPlan page, else the text block nearest the image
+    (just below it, else just above it, within CAPTION_GAP). "" if none. ponytail: two layouts known; add rules per layout as they show up."""
+    if name := item_name(page):
+        return name[:MAX_CAPTION]
+    rects = page.get_image_rects(xref)
+    if not rects:
+        return ""
+    r = rects[0]
+    # blocks are (x0, y0, x1, y1, text, block_no, type); type 0 is text; the block must overlap the image sideways
+    near = [b for b in page.get_text("blocks") if b[6] == 0 and b[4].strip() and b[0] < r.x1 and b[2] > r.x0]
+    below = [b for b in near if -SLACK <= b[1] - r.y1 <= CAPTION_GAP]  # SLACK: a caption box often overlaps the photo's edge a little
+    above = [b for b in near if 0 <= r.y0 - b[3] <= CAPTION_GAP]
+    best = min(below, key=lambda b: abs(b[1] - r.y1)) if below else min(above, key=lambda b: r.y0 - b[3]) if above else None
+    return " ".join(best[4].split())[:MAX_CAPTION] if best else ""
 
 
 def read_report(pdf, out_dir, override_date=None, near_dup=True):
@@ -110,6 +143,7 @@ def read_report(pdf, out_dir, override_date=None, near_dup=True):
             per_page[first] = per_page.get(first, 0) + 1
             p["id"] = f"p{first:03d}_{per_page[first]}"
             p["path"] = f"report_photos/{p['id']}.jpg"
+            p["caption"] = caption(doc[first - 1], p["xref"])
             load_photo(doc, p.pop("xref"), p.pop("smask")).save(out_dir / p["path"], "JPEG", quality=92)
             p["text"] = "\n".join(doc[n - 1].get_text() for n in p["pages"])[:MAX_TEXT]
         pages = {}
