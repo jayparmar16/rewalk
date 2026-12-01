@@ -1,0 +1,33 @@
+Distractor galleries for Test 1b (the new reader, near_dup=True).
+
+barrett_2021: 41 photos read, 2 removed (the same picture as a negative), 39 kept: barrett_2021/p007_1, barrett_2021/p019_5
+gw_middle_2021: 54 photos read, 2 removed (the same picture as a negative), 52 kept: gw_middle_2021/p022_2, gw_middle_2021/p023_5
+jh_johnson_2018: 226 photos read, 6 removed (the same picture as a negative), 220 kept: jh_johnson_2018/p022_1, jh_johnson_2018/p024_2, jh_johnson_2018/p025_1, jh_johnson_2018/p027_3, jh_johnson_2018/p028_1, jh_johnson_2018/p031_1
+lyles_crouch_2021: 58 photos read, 5 removed (the same picture as a negative), 53 kept: lyles_crouch_2021/p018_4, lyles_crouch_2021/p018_6, lyles_crouch_2021/p019_1, lyles_crouch_2021/p026_2, lyles_crouch_2021/p026_3
+mpd4d_2014: 116 photos read, 2 removed (the same picture as a negative), 114 kept: mpd4d_2014/p016_1, mpd4d_2014/p016_2
+mpd5d_2014: 64 photos read, 2 removed (the same picture as a negative), 62 kept: mpd5d_2014/p016_1, mpd5d_2014/p021_1
+one_judiciary_2014: 124 photos read, 1 removed (the same picture as a negative), 123 kept: one_judiciary_2014/p096_1
+transportation_2021: 39 photos read, 1 removed (the same picture as a negative), 38 kept: transportation_2021/p007_1
+
+Total: 722 read, 21 removed, 701 kept. Meridian: 225. Gallery with distractors: 926.
+The 20 negatives:
+  data/old_photos/lyles_crouch_2021/photo-03_1.jpeg
+  data/old_photos/transportation_2021/key-01_1.jpeg
+  data/old_photos/lyles_crouch_2021/photo-07_1.jpeg
+  data/old_photos/barrett_2021/photo-05_1.jpeg
+  data/old_photos/jh_johnson_2018/B2021-01_3.jpeg
+  data/old_photos/mpd4d_2014/B2011-01_3.jpeg
+  data/old_photos/lyles_crouch_2021/photo-52_1.jpeg
+  data/old_photos/lyles_crouch_2021/photo-05_1.jpeg
+  data/old_photos/jh_johnson_2018/B3011-01_1.jpeg
+  data/old_photos/lyles_crouch_2021/photo-50_1.jpeg
+  data/old_photos/jh_johnson_2018/B3021-01_1.jpeg
+  data/old_photos/mpd5d_2014/B2011-02_1.jpeg
+  data/old_photos/jh_johnson_2018/B2011-04_1.jpeg
+  data/old_photos/mpd4d_2014/B2011-01_2.jpeg
+  data/old_photos/gw_middle_2021/photo-07_1.jpeg
+  data/old_photos/jh_johnson_2018/B2032-01_2.jpeg
+  data/old_photos/one_judiciary_2014/G2056-01_1.jpeg
+  data/old_photos/gw_middle_2021/photo-02_1.jpeg
+  data/old_photos/mpd5d_2014/B2034-01_1.jpeg
+  data/old_photos/jh_johnson_2018/B2021-01_2.jpeg
