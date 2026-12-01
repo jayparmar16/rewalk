@@ -732,10 +732,7 @@ Why: the report page lists cards worst first, so a user can't follow the PDF, ca
   - make the PDF, open it, and compare rendered pages before and after (only the replaced photo areas change);
   - 0 console errors, phone width and dark mode.
 
-**Questions for the user** (defaults in brackets):
-- (a) Should the updated PDF mark the new photos, for example a small "Photo updated 2026-…" line under each one? [no]
-- (b) Should it add a last page listing every replaced photo with its page, date and verdict? [yes]
-- (c) Should the button wait until every photo is decided? [yes, as asked]
+**User's answers (2026-12-01):** (a) **yes**: each new photo gets a small line under it, "Photo updated <date of the new photo>", in a plain small font, placed in the white space under the photo (or over its bottom edge on a light band if there is no room); (b) **yes**: a last page "Updated photos" lists each one with its page(s), item, old and new date, the AI verdict and the reviewer's decision; (c) **yes**: the button works only when every replaced photo has a decision.
 
 **Not in this round:**
 - changing the report's text (condition ratings, costs);
