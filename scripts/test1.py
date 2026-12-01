@@ -132,10 +132,13 @@ def acceptable_ids(old_path, gal, gal_thumbs, groups):
     return set().union(*(groups[h] for h in hits)) if hits else set()
 
 
-def choose_negatives():
-    pool = sorted(p for d in sorted((ROOT / "data" / "old_photos").iterdir()) if d.name not in NEG_SKIP
+def negative_pool():
+    return sorted(p for d in sorted((ROOT / "data" / "old_photos").iterdir()) if d.name not in NEG_SKIP
                   for p in d.glob("*.jpeg"))
-    return random.Random(0).sample(pool, N_NEG)  # ponytail: picks may include a non-photo such as a key map; the rule says random
+
+
+def choose_negatives():
+    return random.Random(0).sample(negative_pool(), N_NEG)  # ponytail: picks may include a non-photo such as a key map; the rule says random
 
 
 def build_queries(gal, gal_thumbs, groups, negatives):
