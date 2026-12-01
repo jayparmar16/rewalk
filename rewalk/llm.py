@@ -103,17 +103,20 @@ def _ask_local(base_url, model, prompt, images, schema, labels=None, examples=No
     return out
 
 
-def ask_json(prompt, images, schema, labels=None, examples=None):
+def ask_json(prompt, images, schema, labels=None, examples=None, system=None):
     """Ask the VLM `prompt` about PIL `images`; returns a dict matching `schema`,
     plus `_usage` = {tokens_in, tokens_out, seconds}. `labels` (one text per image, optional): each label is sent right before its
     image and the prompt comes last; without it the prompt comes first and then the images, as always.
     If REWALK_VLM_BASE_URL and REWALK_VLM_MODEL are set (e.g. http://localhost:11434 and qwen3.5:4b), a local Ollama model
     answers, with thinking off, instead of Azure. Sampling is the model's default unless REWALK_VLM_TEMPERATURE is set;
     REWALK_VLM_NUM_CTX overrides the context size. REWALK_VLM_THINK=1 turns thinking on (local only; `_usage` then has thinking_chars).
-    `examples` (local only): earlier turns {"role", "content", optional "images"} sent before the real messages."""
+    `examples` (local only): earlier turns {"role", "content", optional "images"} sent before the real messages.
+    `system` (optional): a system message sent first; without it the request is unchanged."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
+        if system:
+            examples = [{"role": "system", "content": system}] + (examples or [])
         return _ask_local(os.environ["REWALK_VLM_BASE_URL"], os.environ["REWALK_VLM_MODEL"], prompt, images, schema, labels, examples)
     if examples:
         raise ValueError("examples are for local models only")
@@ -130,7 +133,7 @@ def ask_json(prompt, images, schema, labels=None, examples=None):
     start = time.time()
     resp = _client.chat.completions.create(
         model=os.environ["AZURE_OPENAI_CHAT_DEPLOYMENT"],
-        messages=[{"role": "user", "content": content}],
+        messages=([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": content}],
         response_format={"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}},
     )
     out = json.loads(resp.choices[0].message.content)
