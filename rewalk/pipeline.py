@@ -133,6 +133,7 @@ def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="megaloc", pic
         "settings": {"embedder": name, "picker": picker, "verdicts": verdicts},
         "report": {k: report[k] for k in ("n_pages", "photos", "logos_dropped", "merged")},
         "pages": {str(k): v for k, v in report["pages"].items()},
+        "page_sizes": {str(k): v for k, v in report["page_sizes"].items()},
         "replaced": replaced,
         "set_aside": [{k: p[k] for k in ("name", "image", "date", "reason")} for p in aside],
         "no_match": no_match,

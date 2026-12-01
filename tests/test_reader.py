@@ -133,7 +133,7 @@ def test_caption_on_an_iplan_page_is_the_item_and_its_condition(tmp_path):
 def test_caption_changes_nothing_else_the_reader_returns(pdf_path, tmp_path):
     r = read_report(pdf_path, tmp_path / "out")
     assert all("caption" in p for p in r["photos"]) and [p["id"] for p in r["photos"]] == ["p001_1", "p002_1", "p004_1", "p005_1"]
-    assert {k for p in r["photos"] for k in p} == {"pages", "source_sha256", "source_sha256s", "id", "path", "text", "caption"}
+    assert {k for p in r["photos"] for k in p} == {"pages", "source_sha256", "source_sha256s", "id", "path", "text", "caption", "places"}
 
 
 def test_caption_joins_a_wrapped_iplan_description_and_allows_a_slight_overlap(tmp_path):

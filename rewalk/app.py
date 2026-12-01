@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import pipeline
+from . import pdf_update, pipeline
 from .verdict import VERDICT
 
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
@@ -269,6 +269,52 @@ def make_app(runs=Path("runs"), port=None):
         # the BOM makes Excel read it as UTF-8
         return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="rewalk_{rid}.csv"'})
+
+    pdf_lock = threading.Lock()  # ponytail: one PDF is made at a time; it takes seconds
+
+    @app.post("/api/runs/{rid}/pdf")
+    def make_updated_pdf(rid: str):
+        d, res = done_run(rid)
+        photos = res["report"]["photos"]
+        if not res["replaced"]:
+            raise HTTPException(409, "No photo was replaced in this run, so there is nothing to update.")
+        if not all("places" in p for p in photos) or "page_sizes" not in res:
+            raise HTTPException(409, "This run was made before the PDF could be updated: re-run this report to make a PDF.")
+        if not (d / "inputs" / "report.pdf").is_file():
+            raise HTTPException(409, "The run has no copy of the report PDF.")
+        plan = pdf_update.decisions(res, read_reviews(d))
+        if plan["undecided"]:
+            n = len(plan["undecided"])
+            raise HTTPException(409, f"{n} photo{'s' if n > 1 else ''} still to decide: {', '.join(plan['undecided'][:10])}{'...' if n > 10 else ''}.")
+        if plan["conflicts"]:
+            raise HTTPException(409, "Two new photos were picked for one report photo: "
+                                + "; ".join(f"{t} gets {' and '.join(names)}" for t, names in plan["conflicts"]) + ". Change one of them.")
+        if not plan["jobs"]:
+            raise HTTPException(409, "Every photo was kept, so the PDF would be the same as the original.")
+        with pdf_lock:
+            try:
+                info = pdf_update.make_pdf(d / "inputs" / "report.pdf", d / "inputs" / "photos", res, plan["jobs"], d / "report_updated.pdf")
+            except Exception as err:
+                raise HTTPException(500, f"Could not make the PDF: {err}")
+            info["at"] = now()
+            write_json(d / "report_updated.json", info)
+        return info
+
+    @app.get("/api/runs/{rid}/pdf")
+    def updated_pdf_info(rid: str):
+        """When the updated PDF was made and from how many photos ({} if it was not)."""
+        d, _ = done_run(rid)
+        try:
+            return json.loads((d / "report_updated.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    @app.get("/api/runs/{rid}/report_updated.pdf")
+    def updated_pdf(rid: str):
+        d, _ = done_run(rid)
+        if not (d / "report_updated.pdf").is_file():
+            raise HTTPException(404, "The updated PDF has not been made yet.")
+        return FileResponse(d / "report_updated.pdf", media_type="application/pdf", filename=f"rewalk_{rid}_updated.pdf")
 
     @app.get("/")
     def home():

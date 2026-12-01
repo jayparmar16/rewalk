@@ -88,7 +88,10 @@ def caption(page, xref):
 
 
 def read_report(pdf, out_dir, override_date=None, near_dup=True):
-    """Returns {date, pages, photos, logos_dropped, merged, blank_dropped}. Writes photos and page PNGs under out_dir.
+    """Returns {date, pages, page_sizes, photos, logos_dropped, merged, blank_dropped}. Writes photos and page PNGs under out_dir.
+    Each photo has `places`: one {page, xref, rect: [x0, y0, x1, y1] in PDF points} for every place a copy of it is drawn
+    (merged near-duplicates included), so the photo can be outlined on its page or swapped in the PDF (pdf_update.py).
+    `page_sizes` is {page: [width, height]} in points for every page in `pages`.
 
     Byte-identical images always merge. near_dup=True also merges images whose thumbnails correlate at NEAR_DUP or more
     (the PDF recompresses each picture, and the report shows it twice), drops logos on LOGO_PAGES or more pages
@@ -111,7 +114,8 @@ def read_report(pdf, out_dir, override_date=None, near_dup=True):
                 raw = doc.extract_image(xref)["image"]
                 sha = hashlib.sha256(raw).hexdigest()
                 xrefs.add(xref)
-                photo = found.setdefault(sha, {"xref": xref, "smask": smask, "pages": [], "source_sha256": sha, "source_sha256s": [sha]})
+                photo = found.setdefault(sha, {"xref": xref, "smask": smask, "pages": [], "source_sha256": sha, "source_sha256s": [sha], "copies": set()})
+                photo["copies"].add((pno, xref))
                 if pno not in photo["pages"]:
                     photo["pages"].append(pno)
         pictures = sorted(found.values(), key=lambda p: p["pages"])  # first copies come first
@@ -129,6 +133,7 @@ def read_report(pdf, out_dir, override_date=None, near_dup=True):
                     rep = reps[int(sims.argmax())]
                     rep["pages"] = sorted(set(rep["pages"]) | set(p["pages"]))
                     rep["source_sha256s"].append(p["source_sha256"])
+                    rep["copies"] |= p["copies"]
                     near += 1
                 else:
                     reps.append(p)
@@ -145,10 +150,13 @@ def read_report(pdf, out_dir, override_date=None, near_dup=True):
             p["path"] = f"report_photos/{p['id']}.jpg"
             p["caption"] = caption(doc[first - 1], p["xref"])
             load_photo(doc, p.pop("xref"), p.pop("smask")).save(out_dir / p["path"], "JPEG", quality=92)
+            p["places"] = [{"page": n, "xref": x, "rect": [round(v, 2) for v in r]}
+                           for n, x in sorted(p.pop("copies")) for r in doc[n - 1].get_image_rects(x)]
             p["text"] = "\n".join(doc[n - 1].get_text() for n in p["pages"])[:MAX_TEXT]
-        pages = {}
+        pages, sizes = {}, {}
         for n in sorted({n for p in photos for n in p["pages"]}):
             pages[n] = f"pages/p{n:03d}.png"
             doc[n - 1].get_pixmap(dpi=100).save(out_dir / pages[n])
-        return {"date": when.isoformat(), "n_pages": len(doc), "photos": photos, "pages": pages,
+            sizes[n] = [round(doc[n - 1].rect.width, 2), round(doc[n - 1].rect.height, 2)]
+        return {"date": when.isoformat(), "n_pages": len(doc), "photos": photos, "pages": pages, "page_sizes": sizes,
                 "logos_dropped": len(logos), "merged": len(xrefs) - len(found) + near, "blank_dropped": blanks}
