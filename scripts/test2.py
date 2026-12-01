@@ -6,6 +6,8 @@ rewalk.verdict.get_verdict with the same images and page text the pipeline would
 Everything slow is saved under runs/test2/ (gitignored), so a second run makes no API call and writes identical files.
 A missing cached answer stops the script unless you pass --allow-api. The pipeline reads the report the old way (near_dup=False).
 Outputs go to results/test2/ (names and ids only, no images).
+`--model qwen3.5:4b` runs the same test on a local Ollama model instead (Test 1d, step 3): its own cache runs/test2/qwen3.5-4b/ and results
+results/test2_qwen3.5-4b/, price 0, one worker, a cap of LOCAL_CAP calls, and no --allow-api (local calls are free). Resumable from its cache.
 """
 import csv
 import json
@@ -31,6 +33,7 @@ from rewalk.pipeline import run as run_pipeline  # noqa: E402
 PRICE_IN, PRICE_OUT = 0.10, 0.50   # gpt-6-luna Global, short context: dollars per 1M tokens
 NEW_ASSESSMENT = 10_000            # dollars, what a new assessment costs
 CAP = 950                          # hard limit on API calls, counting every retry; never raise it
+LOCAL_CAP = 1200                   # for a local model (free): a sane stop, not a money limit
 MAX_RETRIES = 2                    # per call, on top of the first try
 WORKERS = 8
 N_RUNS = 3
@@ -40,8 +43,12 @@ CLASSES = ["same", "worse", "repaired"]
 LABELS = CLASSES + ["cant_tell", "error", "none"]  # "error": the call failed; "none": no verdict was made
 
 MATCH = ROOT / "runs" / "test2" / "match"   # one pipeline run per set, verdicts off
-LUNA = ROOT / "runs" / "test2" / "luna"     # run_k/<set>/verdicts.json, wrong_photo.json, meta.json
+LUNA = ROOT / "runs" / "test2" / "luna"     # run_k/<set>/verdicts.json, wrong_photo.json, meta.json (a local model gets its own folder, see configure)
 OUT = ROOT / "results" / "test2"
+LOCAL = None                       # the local Ollama model tag, or None for Luna; set by configure()
+# Luna's Test 2 numbers (plan.md, "Milestone 4"), shown beside a local model's
+LUNA_REF = {"accuracy": "79.4%", "balanced": "79.4%", "same": "88.0%", "worse": "93.4%", "repaired": "56.7%", "consistency": "88.3%",
+            "wrong": "34.6%", "seconds": "4.3"}
 SETS = [(lv, n, ROOT / "data" / ("test_set" if lv == "aligned" else f"test_set_v3/{lv}") / f"set_{n}") for lv in LEVELS for n in (1, 2, 3)]
 
 
@@ -98,6 +105,31 @@ def dollars(tokens_in, tokens_out):
     return (tokens_in * PRICE_IN + tokens_out * PRICE_OUT) / 1e6
 
 
+def slug(model):
+    return model.replace(":", "-").replace("/", "-")
+
+
+def paths_for(model):
+    """(cache folder, results folder) for a local model tag; (Luna's, test2's) for None."""
+    if model is None:
+        return ROOT / "runs" / "test2" / "luna", ROOT / "results" / "test2"
+    return ROOT / "runs" / "test2" / slug(model), ROOT / "results" / f"test2_{slug(model)}"
+
+
+def api_blocked(local, allow_api):
+    """Missing answers stop the script unless the model is local (free) or --allow-api was given."""
+    return local is None and not allow_api
+
+
+def configure(model):
+    """Point the module at a local model's folders, price 0, one worker and the local cap; None leaves Luna's settings alone."""
+    global LUNA, OUT, LOCAL, CAP, WORKERS, PRICE_IN, PRICE_OUT
+    LOCAL = model
+    if model is not None:
+        LUNA, OUT = paths_for(model)
+        CAP, WORKERS, PRICE_IN, PRICE_OUT = LOCAL_CAP, 1, 0.0, 0.0
+
+
 # ---------- the budget: every API call goes through here ----------
 
 class CapReached(Exception):
@@ -107,12 +139,12 @@ class CapReached(Exception):
 class Budget:
     """Counts every call (retries included), refuses the CAP+1st, and saves the counts on disk after each call."""
 
-    def __init__(self, path, ask_fn=None):
+    def __init__(self, path, ask_fn=None, model=None):
         self.path, self.ask_fn, self.lock = Path(path), ask_fn or llm.ask_json, threading.Lock()
         self.m = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         if not self.m:
             llm.load_env()
-            self.m = {"date": date.today().isoformat(), "model": os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "unknown"),
+            self.m = {"date": date.today().isoformat(), "model": model or os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "unknown"),
                       "calls": 0, "api_retries": 0, "logical": 0, "failures": 0, "tokens_in": 0, "tokens_out": 0,
                       "match_seconds": 0.0, "call_seconds": 0.0}
 
@@ -231,11 +263,15 @@ def wrong_photo_picks(todo, gal, gal_images):
 
 def run_pool(jobs, on_done):
     """jobs: list of (tag, function). Runs WORKERS at a time; on_done(tag, result) is called in this thread as each finishes."""
+    start = time.time()
     with ThreadPoolExecutor(WORKERS) as ex:
         futs = {ex.submit(fn): tag for tag, fn in jobs}
         try:
             for i, f in enumerate(as_completed(futs), 1):
                 on_done(futs[f], f.result())
+                if i == 5 and len(jobs) > 5:  # time the first 5 calls and say how long the rest will take
+                    eta = (time.time() - start) / 5 * (len(jobs) - 5)
+                    print(f"  first 5 calls: {(time.time() - start) / 5:.1f} s each; ETA for the other {len(jobs) - 5}: {eta / 60:.0f} min", flush=True)
                 if i % 50 == 0 or i == len(jobs):
                     print(f"  {i}/{len(jobs)} calls done", flush=True)
         except CapReached:
@@ -263,7 +299,7 @@ def do_calls(matches, qs, gal, gal_images, budget):
             jobs.append((("w", q["key"], wid, sim), lambda args=(out_dir / old["path"], q["path"], old["text"]): wrong_job(budget, *args)))
     if not jobs:
         return verdicts, wrong
-    if not test1.ALLOW_API:  # ponytail: a changed gallery or cache would otherwise spend money without asking
+    if api_blocked(LOCAL, test1.ALLOW_API):  # ponytail: a changed gallery or cache would otherwise spend money without asking
         sys.exit(f"{len(jobs)} cached answers are missing, so this would make API calls. Re-run with --allow-api if you mean that.")
     print(f"{len(jobs)} calls to make ({sum(j[0][0] == 'v' for j in jobs)} verdicts, {sum(j[0][0] == 'w' for j in jobs)} wrong-photo); "
           f"{budget.m['calls']} of {CAP} already used", flush=True)
@@ -439,20 +475,42 @@ def summary(rows, wrows, matches, meta):
     if dec:
         s += [f"Of these, noticed (same_item no or unsure): {sum(r['same_item'] in ('no', 'unsure') for r in dec)} of {len(dec)}.", ""]
 
+    if LOCAL:
+        by_edit = lambda e: mean([accuracy(pairs([r for r in v if r["expected"] == e])) for v in scored.values()])  # noqa: E731
+        runs = {}
+        for v in scored.values():
+            for r in v:
+                runs.setdefault((r["level"], r["set"], r["photo"]), (r["expected"], []))[1].append(r["verdict"])
+        agree, _ = consistency(runs)
+        us = [r["seconds"] for r in rows if r["seconds"] != ""]
+        mine = {"accuracy": p1(mean([accuracy(pairs(v)) for v in scored.values()])), "balanced": p1(mean([balanced_accuracy(pairs(v)) for v in scored.values()])),
+                "same": p1(by_edit("same")), "worse": p1(by_edit("worse")), "repaired": p1(by_edit("repaired")), "consistency": p1(agree),
+                "wrong": p1(sum(r["noticed"] for r in ok) / len(ok) if ok else None), "seconds": f"{mean(us):.1f}" if us else "-"}
+        names = {"accuracy": "verdict accuracy (all levels, mean of 3 runs)", "balanced": "balanced accuracy", "same": "accuracy on same photos",
+                 "worse": "accuracy on worse photos", "repaired": "accuracy on repaired photos", "consistency": "all 3 runs agree",
+                 "wrong": "wrong-photo noticed", "seconds": "seconds per verdict call"}
+        s += ["## Compared with Luna (Test 2, gpt-6-luna)", "", md(["measure", meta["model"], "Luna"], [[names[k], mine[k], LUNA_REF[k]] for k in names]), "",
+              f"Local settings: Ollama `/api/chat`, thinking off, options {meta.get('options')}, one call at a time, the model's default sampling. "
+              "Luna ran 8 calls at a time, so its seconds per call are not a like-for-like speed. "
+              "Matching is deterministic and shared with Luna's run (runs/test2/match), so no matching time is counted here.", "",
+              "Local runs send both images in one message. Gemma 4 on Ollama 0.40.18 sees only one image in such a message, so its numbers here are not a fair test; see plan.md, Test 1d.", ""]
+
     # cost and time: one verdict call per item; the recorded usage of the call that gave the answer
     u = [r for r in rows if r["tokens_in"] != ""]
     ti, to, sec = mean([r["tokens_in"] for r in u]), mean([r["tokens_out"] for r in u]), mean([r["seconds"] for r in u])
     cost = dollars(ti, to)
     wti, wto = sum(r["tokens_in"] or 0 for r in wrows), sum(r["tokens_out"] or 0 for r in wrows)
     vti, vto = sum(r["tokens_in"] for r in u), sum(r["tokens_out"] for r in u)
-    s += ["## Cost and time", "",
-          f"Prices (constants in `scripts/test2.py`): ${PRICE_IN:.2f} in and ${PRICE_OUT:.2f} out per 1M tokens ({meta['model']}, Global, short context). "
-          "Matching is local and costs nothing per photo. One verdict call per item, so per item = per call.", "",
+    price = ("Local model on this machine: $0 per call. Matching is local too. One verdict call per item, so per item = per call." if LOCAL else
+             f"Prices (constants in `scripts/test2.py`): ${PRICE_IN:.2f} in and ${PRICE_OUT:.2f} out per 1M tokens ({meta['model']}, Global, short context). "
+             "Matching is local and costs nothing per photo. One verdict call per item, so per item = per call.")
+    ratio = ("" if LOCAL else f"A new assessment costs about ${NEW_ASSESSMENT:,}. One report of {REPORT_ITEMS} items costs ${cost * REPORT_ITEMS:.4f} in Luna calls, "
+             f"which is 1 part in {NEW_ASSESSMENT / (cost * REPORT_ITEMS):,.0f} of that.")
+    s += ["## Cost and time", "", price, "",
           md(["", "tokens in", "tokens out", "dollars", "seconds"],
              [[f"per verdict call ({len(u)} calls)", f"{ti:.0f}", f"{to:.0f}", f"${cost:.5f}", f"{sec:.1f}"],
               [f"per full report ({REPORT_ITEMS} items, one after another)", f"{ti * REPORT_ITEMS:.0f}", f"{to * REPORT_ITEMS:.0f}", f"${cost * REPORT_ITEMS:.4f}", f"{sec * REPORT_ITEMS:.0f}"]]), "",
-          f"A new assessment costs about ${NEW_ASSESSMENT:,}. One report of {REPORT_ITEMS} items costs ${cost * REPORT_ITEMS:.4f} in Luna calls, "
-          f"which is 1 part in {NEW_ASSESSMENT / (cost * REPORT_ITEMS):,.0f} of that.", "",
+          ratio, "",
           f"Whole test: {meta['calls']} calls (of the cap {CAP}), {meta['api_retries']} retries after a failed call, "
           f"{meta['calls'] - meta['api_retries'] - meta['logical']} re-asks of an invalid answer, {meta['failures']} calls that still failed. "
           f"Tokens: {meta['tokens_in']} in, {meta['tokens_out']} out = ${dollars(meta['tokens_in'], meta['tokens_out']):.4f} "
@@ -463,8 +521,20 @@ def summary(rows, wrows, matches, meta):
 
 
 def main(ask_fn=None):
+    model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else None
+    configure(model)
+    if model:
+        with llm.local_model(model):
+            return run(ask_fn)
+    return run(ask_fn)
+
+
+def run(ask_fn=None):
     llm.MAX_RETRIES = 0  # our own counted retries replace the client's hidden ones
-    budget = Budget(LUNA / "meta.json", ask_fn)
+    budget = Budget(LUNA / "meta.json", ask_fn, LOCAL)
+    if LOCAL and "options" not in budget.m:
+        budget.m["options"] = llm.local_options()
+        budget.save()
     gal, gal_images = test1.load_gallery()
     gal_thumbs = np.stack([test1.thumb(im) for im in gal_images])
     qs = test1.build_queries(gal, gal_thumbs, test1.near_duplicate_groups(gal, gal_thumbs), [])

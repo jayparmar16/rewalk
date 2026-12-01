@@ -78,3 +78,24 @@ def test_budget_counts_retries_and_stops_at_the_cap(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         b2.ask("p", [], {})
     assert b2.m["calls"] == 3                                      # first try + 2 retries, then it gives up
+
+
+def test_local_model_paths_and_settings_and_luna_paths_unchanged(monkeypatch):
+    root = test2.ROOT
+    assert test2.paths_for(None) == (root / "runs" / "test2" / "luna", root / "results" / "test2")
+    assert test2.paths_for("qwen3.5:4b") == (root / "runs" / "test2" / "qwen3.5-4b", root / "results" / "test2_qwen3.5-4b")
+    assert test2.paths_for("hf.co/a/b:Q4") == (root / "runs" / "test2" / "hf.co-a-b-Q4", root / "results" / "test2_hf.co-a-b-Q4")
+    for name in ("LUNA", "OUT", "LOCAL", "CAP", "WORKERS", "PRICE_IN", "PRICE_OUT"):
+        monkeypatch.setattr(test2, name, getattr(test2, name))  # restored after the test
+    luna = (test2.LUNA, test2.OUT, test2.CAP, test2.WORKERS, test2.PRICE_IN, test2.PRICE_OUT)
+    test2.configure(None)  # Luna: nothing changes
+    assert (test2.LUNA, test2.OUT, test2.CAP, test2.WORKERS, test2.PRICE_IN, test2.PRICE_OUT) == luna == (root / "runs" / "test2" / "luna", root / "results" / "test2", 950, 8, 0.10, 0.50)
+    test2.configure("qwen3.5:4b")
+    assert (test2.LUNA, test2.OUT, test2.CAP, test2.WORKERS, test2.PRICE_IN, test2.PRICE_OUT) == (
+        root / "runs" / "test2" / "qwen3.5-4b", root / "results" / "test2_qwen3.5-4b", test2.LOCAL_CAP, 1, 0, 0)
+    assert test2.dollars(1000, 1000) == 0 and test2.LOCAL_CAP > 950
+
+
+def test_only_luna_needs_allow_api():
+    assert test2.api_blocked(None, False) and not test2.api_blocked(None, True)
+    assert not test2.api_blocked("qwen3.5:4b", False)

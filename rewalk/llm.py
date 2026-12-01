@@ -62,12 +62,16 @@ def local_model(model, base_url="http://localhost:11434"):
                 os.environ[k] = v
 
 
-def _ask_local(base_url, model, prompt, images, schema):
+def _ask_local(base_url, model, prompt, images, schema, labels=None):
     """Ollama's own /api/chat. The OpenAI-style /v1 endpoint takes the schema and `reasoning_effort: none`, but cannot set the
     context size, so with this machine's OLLAMA_CONTEXT_LENGTH the model loads with 262144 tokens of context and spills to the CPU (very slow)."""
+    pics = [data_url(im).split(",", 1)[1] for im in images]
+    if labels:  # one message per (label, image), then the prompt
+        messages = [{"role": "user", "content": lab, "images": [p]} for lab, p in zip(labels, pics)] + [{"role": "user", "content": prompt}]
+    else:
+        messages = [{"role": "user", "content": prompt, "images": pics}]
     body = {"model": model, "stream": False, "think": False, "format": schema,  # think off; the schema is enforced
-            "options": local_options(),
-            "messages": [{"role": "user", "content": prompt, "images": [data_url(im).split(",", 1)[1] for im in images]}]}
+            "options": local_options(), "messages": messages}
     host = base_url.rstrip("/").removesuffix("/v1")  # accepts http://localhost:11434 or http://localhost:11434/v1
     req = urllib.request.Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     start = time.time()
@@ -79,22 +83,27 @@ def _ask_local(base_url, model, prompt, images, schema):
     return out
 
 
-def ask_json(prompt, images, schema):
+def ask_json(prompt, images, schema, labels=None):
     """Ask the VLM `prompt` about PIL `images`; returns a dict matching `schema`,
-    plus `_usage` = {tokens_in, tokens_out, seconds}.
+    plus `_usage` = {tokens_in, tokens_out, seconds}. `labels` (one text per image, optional): each label is sent right before its
+    image and the prompt comes last; without it the prompt comes first and then the images, as always.
     If REWALK_VLM_BASE_URL and REWALK_VLM_MODEL are set (e.g. http://localhost:11434 and qwen3.5:4b), a local Ollama model
     answers, with thinking off, instead of Azure. Sampling is the model's default unless REWALK_VLM_TEMPERATURE is set;
     REWALK_VLM_NUM_CTX overrides the context size."""
     global _client
     load_env()
     if os.environ.get("REWALK_VLM_BASE_URL"):
-        return _ask_local(os.environ["REWALK_VLM_BASE_URL"], os.environ["REWALK_VLM_MODEL"], prompt, images, schema)
+        return _ask_local(os.environ["REWALK_VLM_BASE_URL"], os.environ["REWALK_VLM_MODEL"], prompt, images, schema, labels)
     if _client is None:
         url = urlsplit(os.environ["AZURE_OPENAI_CHAT_ENDPOINT"])  # keep https://<resource>.<domain> only
         _client = OpenAI(base_url=f"{url.scheme}://{url.netloc}/openai/v1/",
                          api_key=os.environ["AZURE_OPENAI_CHAT_API_KEY"], max_retries=MAX_RETRIES)
-    content = [{"type": "text", "text": prompt}]
-    content += [{"type": "image_url", "image_url": {"url": data_url(im)}} for im in images]
+    if labels:  # [label, image, label, image, ..., prompt] in one message
+        content = [part for lab, im in zip(labels, images) for part in ({"type": "text", "text": lab}, {"type": "image_url", "image_url": {"url": data_url(im)}})]
+        content.append({"type": "text", "text": prompt})
+    else:
+        content = [{"type": "text", "text": prompt}]
+        content += [{"type": "image_url", "image_url": {"url": data_url(im)}} for im in images]
     start = time.time()
     resp = _client.chat.completions.create(
         model=os.environ["AZURE_OPENAI_CHAT_DEPLOYMENT"],
