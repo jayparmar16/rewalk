@@ -157,8 +157,7 @@ def make_app(runs=Path("runs"), port=None):
 
     @app.post("/api/runs")
     def start_run(pdf: UploadFile = File(...), photos: list[UploadFile] = File([]), report_date: str = Form(""),
-                  embedder: Literal["clip", "dinov2", "megaloc"] = Form("megaloc"),
-                  picker: Literal["first", "lightglue", "vlm"] = Form("first"), verdicts: bool = Form(True)):
+                  embedder: Literal["clip", "dinov2", "megaloc"] = Form("megaloc"), verdicts: bool = Form(True)):
         if report_date:
             try:
                 date.fromisoformat(report_date)
@@ -181,7 +180,7 @@ def make_app(runs=Path("runs"), port=None):
         save_upload(pdf, inputs / "report.pdf")
         for p in photos:
             save_upload(p, inputs / "photos" / safe_name(p.filename, taken))
-        opts = {"report_date": report_date, "embedder": embedder, "picker": picker, "verdicts": verdicts}
+        opts = {"report_date": report_date, "embedder": embedder, "picker": "first", "verdicts": verdicts}  # ponytail: the only picker now (Tests 1b, 1f); lightglue and vlm stay in match.py for the test scripts
         live[rid] = {"state": "queued", "created": now(), "pdf": safe_name(pdf.filename, set()), "options": opts, "progress": []}
         save(rid)
         pool.submit(work, rid, opts)

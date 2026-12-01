@@ -109,8 +109,6 @@
       <label>Report date (empty: read it from the PDF)<input type="date" name="report_date"></label>
       <label>Embedder
         <select name="embedder"><option>clip</option><option>dinov2</option><option selected>megaloc</option></select></label>
-      <label>Picker
-        <select name="picker"><option selected>first</option><option>lightglue</option><option>vlm</option></select></label>
       <label class="check"><input type="checkbox" id="verdicts" checked> Get verdicts (needs the Azure keys in .env)</label>
     </div>
     <div class="go"><button class="primary" id="start">Start</button><span id="msg" role="alert"></span></div>
