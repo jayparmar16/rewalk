@@ -704,6 +704,112 @@ document.querySelectorAll('.browser').forEach(function(b){
 """
 
 
+# ---------- the "How it works" page: a fixed explainer, no data ----------
+
+FLOW = [  # (step title, two lines of what it does, the test that checks it (title, line))
+    ("1. Read the old report (PDF)", "Pulls out every report photo and the text on its page", "(item name, condition). Meridian: 225 photos.",
+     "Reader check", "checked by hand on all 11 PDFs"),
+    ("2. Read the new photos", "Gets each photo's date and sets aside photos it can't use", "(older than the report, or unreadable).",
+     "Not tested on its own", ""),
+    ("3. Embedder: find look-alikes", "Turns every photo into a fingerprint (a list of numbers) and lists", "the 5 report photos most like each new photo, with a score.",
+     "Test 1, Test 1b", "CLIP, DINOv2, MegaLoc (used), SigLIP 2"),
+    ("4. Picker: choose one of the 5, or none", "First choice (used): take #1 if its score is over a cutoff.", "LightGlue: count matching points. VLM: ask an AI model.",
+     "Test 1, 1b, 1c, 1d, 1e", "first choice, LightGlue, 3 VLMs"),
+    ("5. Newest wins", "If two new photos match the same report photo,", "the newest one replaces it.",
+     "Not tested on its own", ""),
+    ("6. Verdict: did the item change?", "An AI model looks at the old photo, the new photo and the page", "text, and says same, worse, repaired, or can't tell.",
+     "Test 2 (Luna)", "local models: Test 1d, Test 1e"),
+    ("7. Report page", "Old and new side by side, with the verdict and flags. A person", "reviews it, fixes wrong matches and exports a CSV.",
+     "Review round", "browser check, not a scored test"),
+]
+
+
+def flow_svg():
+    h, gap = 72, 22
+    parts = []
+    for i, (title, l1, l2, ct, cl) in enumerate(FLOW):
+        y = 8 + i * (h + gap)
+        key = i in (2, 3, 5)  # the steps the tests compare options for
+        parts.append(f'<rect x="8" y="{y}" width="480" height="{h}" rx="10" class="{"fk" if key else "fb"}"/>'
+                     f'<text x="24" y="{y + 24}" class="ft">{esc(title)}</text>'
+                     f'<text x="24" y="{y + 44}" class="fs">{esc(l1)}</text><text x="24" y="{y + 61}" class="fs">{esc(l2)}</text>'
+                     f'<line x1="488" y1="{y + h / 2}" x2="528" y2="{y + h / 2}" class="fd"/>'
+                     f'<rect x="528" y="{y + 8}" width="244" height="{h - 16}" rx="8" class="{"fc" if cl else "fn"}"/>'
+                     f'<text x="542" y="{y + 31}" class="ft2">{esc(ct)}</text><text x="542" y="{y + 50}" class="fs2">{esc(cl)}</text>')
+        if i < len(FLOW) - 1:
+            parts.append(f'<line x1="248" y1="{y + h}" x2="248" y2="{y + h + gap - 3}" class="fa" marker-end="url(#ah)"/>')
+    H = 8 + len(FLOW) * (h + gap)
+    return (f'<svg viewBox="0 0 780 {H}" width="100%" style="max-width:780px" role="img" aria-label="Flow of the Re-Walk tool, with the test that checks each step">'
+            '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fah"/></marker></defs>'
+            + "".join(parts) + "</svg>")
+
+
+HOWTO_CSS = """<style>
+.fb{fill:var(--surf);stroke:var(--line);stroke-width:1.5} .fk{fill:var(--surf);stroke:var(--accent);stroke-width:2.5}
+.fc{fill:var(--infobg);stroke:none} .fn{fill:none;stroke:var(--line);stroke-dasharray:4 3}
+.ft{fill:var(--ink);font:600 15px system-ui,sans-serif} .fs{fill:var(--ink2);font:13px system-ui,sans-serif}
+.ft2{fill:var(--ink);font:600 13px system-ui,sans-serif} .fs2{fill:var(--ink2);font:12px system-ui,sans-serif}
+.fa{stroke:var(--ink2);stroke-width:1.5} .fah{fill:var(--ink2)} .fd{stroke:var(--line);stroke-width:1.5;stroke-dasharray:3 3}
+.howto h2{margin-top:1.6em} .howto dt{font-weight:600;margin-top:.7em} .howto dd{margin:0 0 0 1.2em;color:var(--ink2);max-width:95ch}
+</style>"""
+
+HOWTO_TESTS = [  # (test, the question it asked, what it changed)
+    ("Reader check", "Does the reader pull out the right photos from each PDF?", "Checked by hand on 11 PDFs."),
+    ("Test 1", "Which embedder and which picker match best, on the Meridian report alone?", "First tests of steps 3 and 4. MegaLoc was best, but the test was too easy to separate the options."),
+    ("Test 1b", "Same question, made harder: 701 photos from 8 other reports added as look-alike traps.", "Added SigLIP 2 and the local Qwen model. MegaLoc + first choice stays the free default; Luna picks best."),
+    ("Test 1c", "Qwen answered the image number instead of the candidate number. Does a clearer prompt fix it?", "Only the prompt changed. It didn't fix it (3 of 20)."),
+    ("Test 1d", "Label the candidates A to E instead. And how do Qwen and Gemma do on verdicts?", "Letters helped Gemma a bit; both local models were far behind on verdicts."),
+    ("Test 1e", "Let the local models think before answering, and show them one solved example. Does that help?", "Running or recently done: see its page."),
+    ("Test 2", "Step 6: how often is the verdict (same / worse / repaired) right? The whole tool runs 3 times on 9 photo sets.", "Luna: 79.4% right. Always saying 'same' would get 33.8%."),
+    ("Test 2 local", "The same verdict test with Qwen and Gemma on this PC.", "Both at or below always saying 'same' (thinking off)."),
+]
+
+
+def howto_page():
+    rows = "".join(f"<tr><td><b>{esc(t)}</b></td><td>{esc(q)}</td><td>{esc(a)}</td></tr>" for t, q, a in HOWTO_TESTS)
+    return HOWTO_CSS + f"""<div class="howto">
+<h1>How it works</h1>
+<p class="lead">Re-Walk takes an old building condition report (a PDF with photos) and a folder of new photos from a new walk-through.
+It finds which new photo shows the same item as each report photo, swaps in the newest one, and says whether the item got worse, stayed the same, or was repaired.
+The tests check each step of that flow, one at a time, on photos where the right answer is known.</p>
+
+<h2>The flow</h2>
+<p>Each box on the left is a step in the tool. Blue-outlined steps have several options to choose from, and the tests compare them. The box on the right says which test checks that step.</p>
+{flow_svg()}
+
+<h2>The words</h2>
+<dl>
+<dt>Report photo / new photo</dt><dd>A report photo is a photo in the old PDF. A new photo is one from the new walk-through.</dd>
+<dt>Embedder</dt><dd>A vision model that turns a photo into a fingerprint: a list of numbers. Photos that look alike get similar numbers, so the tool can compare one new photo with all 225 report photos in a fraction of a second.
+Options tried: CLIP, DINOv2, SigLIP 2 (general image models) and MegaLoc (made for recognising places; the one used).</dd>
+<dt>Score</dt><dd>How alike two fingerprints are, from 0 to 1. Higher means more alike.</dd>
+<dt>Top 5 (candidates)</dt><dd>The 5 report photos with the highest score for one new photo. The right one is almost always among them; the question is which one.</dd>
+<dt>Picker</dt><dd>Decides which of the top 5 is really the same item, or that none is. Options:
+<b>first choice</b> (take #1 if its score is over the cutoff; free and instant; used now),
+<b>LightGlue</b> (counts matching points between the two photos),
+or a <b>VLM</b> (an AI model that looks at the photos and answers): Luna on Azure (paid), or Qwen 4B and Gemma 12B on this PC (free, slower).</dd>
+<dt>Cutoff</dt><dd>The lowest score that still counts as a match. Below it the photo gets "no match". It is set on the calibration photos (set_1), not on the photos that are scored.</dd>
+<dt>VLM</dt><dd>Vision-language model: an AI model that reads images and text and answers in text. Used as a picker (step 4) and for the verdict (step 6).</dd>
+<dt>Verdict</dt><dd>The VLM's answer for one replaced photo: same, worse, repaired, or can't tell, plus whether it is the same item and a one-line reason.</dd>
+</dl>
+
+<h2>What a test is</h2>
+<p>There is no real new walk-through with known answers, so the test photos are <b>AI-edited copies of the Meridian report photos</b>. For each copy we know which report photo it belongs to and whether the item was made worse, repaired, or left the same.
+A test runs one step (or the whole tool) on these photos and counts how often it gets the known answer.</p>
+<dl>
+<dt>Levels</dt><dd><b>aligned</b>: same framing, only the item changed. <b>mild</b>: the camera moved a little. <b>hard</b>: moved more, different light. Harder levels are closer to a real walk-through.</dd>
+<dt>Sets</dt><dd>Each level has 3 sets: set_1 tunes things like the cutoff, and set_2 and set_3 are scored. That way nothing is tuned on the photos it is scored on.</dd>
+<dt>Decoys and negatives</dt><dd>Photos of things that are not in the report. The right answer for them is "no match".</dd>
+<dt>Rules first</dt><dd>Each test's rules (photos, options, what counts as right, what passes) are written into plan.md and committed <b>before</b> it runs, and never changed afterwards. That keeps the results honest.</dd>
+<dt>95% range</dt><dd>How much a number could move with a different set of photos (a bootstrap over the 26 report items). Two options whose ranges overlap a lot are not clearly different.</dd>
+</dl>
+
+<h2>The tests, in order</h2>
+<table class="data"><thead><tr><th>Test</th><th>The question</th><th>What it found</th></tr></thead><tbody>{rows}</tbody></table>
+<p>Each test has its own page in the menu, with the rules, the numbers and every photo it used.</p>
+</div>"""
+
+
 def page(fname, title, body, pages, desc=""):
     nav = "".join(f'<a class="nav{" on" if f == fname else ""}" href="{f}">{esc(lab)}</a>' for f, lab in pages)
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -1529,9 +1635,12 @@ def build(root=None):
              rules_extra=t2rules + ("\n\n**What changes for the local runs (from the Test 1d rules):**\n\n" + step3.group(0) if step3 else ""), done_extra=d1d[i3:] if i3 >= 0 else "")
     build_reader(ctx, plan, M["reader"])
     built = {c["key"] for c in ctx.cards}
-    pages_nav = [("index.html", "Overview")] + [(M[k]["file"], M[k]["name"]) for k in NAV_ORDER if k in built] + [("models.html", "Models and options")]
+    pages_nav = [("index.html", "Overview"), ("howto.html", "How it works")] + [(M[k]["file"], M[k]["name"]) for k in NAV_ORDER if k in built] + [("models.html", "Models and options")]
     OUT.mkdir(parents=True, exist_ok=True)
-    files = {"index.html": page("index.html", "Overview", overview(ctx, ""), pages_nav), "models.html": page("models.html", "Models and options", models_page(ctx), pages_nav)}
+    start = '<p class="lead">New here? Start with <a href="howto.html">How it works</a>: the flow of the tool, what embedders and pickers are, and what each test checks.</p>'
+    files = {"index.html": page("index.html", "Overview", start + overview(ctx, ""), pages_nav),
+             "howto.html": page("howto.html", "How it works", howto_page(), pages_nav),
+             "models.html": page("models.html", "Models and options", models_page(ctx), pages_nav)}
     for fname, name, body in ctx.pages:
         files[fname] = page(fname, name, body, pages_nav)
     for f in OUT.glob("*.html"):  # a page of an earlier run that no longer exists
