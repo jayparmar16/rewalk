@@ -448,12 +448,39 @@ The report reader was checked by hand on all 11 PDFs in `data/reports` (there ar
 
 What is left from the plan:
 
+0. **Test 1b** (rules below): a harder embedder and picker comparison, with distractors from 8 other PDFs, SigLIP 2 and a local Qwen3.5 4B picker. Then the app's review round (review and sign-off, the top 5 with re-pick, the item text on cards, needs-review flags, CSV export, run cost).
 1. **Other models,** with the same Test 2 rules: Claude Sonnet 5.5 and Qwen (both on the same Azure resource as the image model). The deployment names are needed from the user, and the "sol" models need other credentials. Point `AZURE_OPENAI_CHAT_*` at the new deployment, give it its own cache folder (`scripts/test2.py` caches under `runs/test2/luna/`) and update the price constants.
 2. **Decide the 100 px reader rule** (see "Reader check and UI"): 150 px to 100 px with an aspect ratio of at most 3 adds 37 real photos and 4 non-photos on the 11 PDFs. The report reader itself was checked by hand on all 11 PDFs (done).
 3. **Update the proposal** (scope, data, the known-changes row and the matching row; see "Proposal changes" above) and get the professor's OK.
 4. **Local VLMs.** Try a local vision model (no per-call cost, no data leaves the machine) with the same Test 2 rules and compare it with Luna.
 5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
 6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
+
+### Test 1b rules (fixed before running, 2026-11-30)
+
+Why: Test 1 can no longer separate the options (MegaLoc is at 100% top-1 and top-5, and the first choice and the VLM are 1 photo apart). Test 1b makes matching harder, adds a newer embedder and a local VLM picker, and adds measures that need no cutoff. Test 1 and its results stay as they are. These rules are not changed after the results are in.
+
+- **Reader:** the new one (`near_dup=True`). Meridian gives 225 report photos.
+- **Two galleries, both reported:**
+  - **Meridian:** the 225 Meridian report photos.
+  - **Meridian + distractors (decides):** the 225 plus every photo the new reader keeps in `barrett_2021`, `gw_middle_2021`, `jh_johnson_2018`, `lyles_crouch_2021`, `mpd4d_2014`, `mpd5d_2014`, `one_judiciary_2014` and `transportation_2021` (about 720). Payne is left out, because the decoys are edited Payne photos. `mpd5d_2021` has no photos. Any distractor that is the same picture as one of the 20 negatives (same `source_sha256` or 32x24 grayscale correlation above 0.95) is removed, so a negative can't find itself.
+- **Query photos:** the same as Test 1. Calibration is `set_1` of aligned, mild and hard, plus the same 20 negatives (`results/test1/negatives.txt`). Scored is `set_2` and `set_3` of all three levels. Dates are ignored.
+- **A pick is right** when a real photo gets a Meridian report photo that is the same picture as the answer key's (its `source_sha256s` hold the key photo's hash, or 32x24 grayscale correlation above 0.95, or `also_matches`), or when a decoy or negative gets "no match". A distractor is always wrong.
+- **Embedders:** clip, dinov2, megaloc and **SigLIP 2** (`google/siglip2-so400m-patch14-384`, Apache 2.0). Each one gets its own cutoff per gallery, set on the calibration photos by the Test 1 rule (most right picks, midpoint of the tied range).
+- **Best embedder:** the highest top-5 rate on the scored mild+hard real photos in the distractor gallery. Ties go to top-1, then to AUROC.
+- **Pickers on the best embedder's top 5 (distractor gallery):**
+  - the first choice;
+  - LightGlue (DISK), with its own cutoff on the calibration photos;
+  - **Luna** (`gpt-6-luna`), the VLM in the pass rule;
+  - **Qwen3.5 4B**, run locally in Ollama (`qwen3.5:4b`), thinking off.
+  - Both VLMs get Test 1's `VLM_PROMPT` and schema unchanged, with the same five candidates in rank order. An invalid answer is asked once more. A second invalid answer counts as "no match".
+- **Pass rule (unchanged from Test 1),** judged on the scored mild+hard photos in the distractor gallery. A free option (the first choice or LightGlue) passes at 90% or more right and no more than 5 points behind Luna. If both pass, the one with more right picks wins; a tie goes to the first choice. Qwen 4B is reported beside them; it does not change the rule.
+- **Extra measures:**
+  - **No-match AUROC** for each embedder and gallery, on the top-1 cosine, over all 266 query photos. The positives are the real photos whose top 1 is right; the negatives are the decoys and the 20 negatives. It is computed on calibration photos too, and labelled so.
+  - **95% intervals:** a bootstrap over scenes (the 26 report items, each decoy its own unit), 2000 draws, seed 0, percentile method, for top-1, top-5 and each picker's rate on scored mild+hard.
+  - **Time:** seconds to embed the gallery, seconds per query photo for each embedder and for LightGlue, seconds per VLM call.
+  - **Peak GPU memory** for each torch model (`torch.cuda.max_memory_allocated`), and Ollama's reported model size for Qwen.
+- **Calls and cost:** Luna gets one call per scored photo (162), plus the retries above, capped at 200 calls. The cost is shown and a go-ahead is given before the Luna part runs. Qwen is local and costs nothing. Everything slow is cached in `runs/test1b_cache/`, so a re-run makes no calls.
 
 ### Test 2 rules (fixed before running, 2026-11-30)
 
