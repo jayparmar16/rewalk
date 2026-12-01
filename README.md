@@ -74,7 +74,19 @@ The home page has a form and a list of runs:
 - The list shows every run in `runs/`, newest first, with its state (queued, running, done, failed), its counts and a link to `report.html`. Runs made on the command line are listed too. The list is read from disk, so it survives a restart.
 - A failed run shows its error. If the app stops while a run is queued or running, that run shows as failed ("interrupted: the app stopped") the next time the app starts.
 
-Each web run also saves `status.json` in its folder: the state, the options, the progress lines, the error if any, and the times. It is written through a temp file and swapped in, so a reader never sees half of it. It holds no keys. The API is `POST /api/runs`, `GET /api/runs` and `GET /api/runs/<id>`; the run folders are served at `/runs/<id>/`. The page is `rewalk/static/index.html`. It has drop areas for the PDF and the photos, a progress bar and a log that follows the newest line, a state badge on each run, light and dark themes, and it works on a phone-width screen.
+Each web run also saves `status.json` in its folder: the state, the options, the progress lines, the error if any, and the times. It is written through a temp file and swapped in, so a reader never sees half of it. It holds no keys. The API is `POST /api/runs`, `GET /api/runs` and `GET /api/runs/<id>`, plus the review and export calls below; the run folders are served at `/runs/<id>/`. The page is `rewalk/static/index.html`. It has drop areas for the PDF and the photos, a progress bar and a log that follows the newest line, a state badge on each run, light and dark themes, and it works on a phone-width screen.
+
+### Review, re-pick and export
+
+A finished run's `report.html` opened from the app (`/runs/<id>/report.html`) is a review tool. Opened from disk, or from a CLI run, it stays a plain report: the controls and the CSV link are hidden.
+
+- **Review.** Each card has Accept, "Change verdict to...", "Wrong match", "Clear review" and a note (up to 2000 characters, saved with "Save note"). The header shows "N of M reviewed", and the home page shows "reviewed N/M" for the run. A review is saved at once to `runs/<id>/review.json` (one entry per report photo: status `accepted`, `changed` or `wrong_match`, the verdict for `changed`, the match for `wrong_match`, the note, the time) and survives a reload.
+- **Why this match.** A fold-out on each card shows the 5 report photos that look most like the new photo, each with its similarity score and caption; the one the tool chose is outlined. "Use this one" records another candidate as the reviewer's match, and "None of these" records that no report photo fits. A new pick does not re-run the verdict: the AI verdict was for the first match, and the card says so.
+- **Needs review.** A card is flagged, and listed first within its verdict, when the first-choice score is under 1.5 times the cutoff (LightGlue: under 2 times), `same_item` is not "yes", the AI said "same" (Test 2: repairs are often called "same"), or the verdict call failed. With verdicts off, only the score flags apply. A "Needs review" filter button shows the flagged cards.
+- **Report text.** Each card has the first 600 characters of the report page text, and its title is the item name from the report (the iPlan "Item / Description" block plus the condition, for example "Exterior Brick Wall- New Addition, Good"; for other layouts, the text just under or over the photo; the photo id if there is none).
+- **AI use.** The header shows "AI use: 26 AI calls, 35k tokens, $0.0057, 2 min" (calls, tokens, dollars from `PRICE_IN` and `PRICE_OUT` in `pipeline.py`, and the run's time). The VLM picker's calls are counted too. With verdicts off it says "no AI calls".
+- **CSV.** "Download CSV" gives `rewalk_<id>.csv` (UTF-8 with a BOM, so Excel reads it), one row per replaced photo with 15 columns: report photo, item, pages, old image, new photo, match score, AI same item, AI verdict, AI reason, needs review because, review, reviewer verdict, re-picked match, note, reviewed at. A cell that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so a formula in the PDF text or in a note stays text.
+- **API.** `GET /api/runs/<id>/review` returns the saved reviews; `POST` takes `{report_photo, status: accepted|changed|wrong_match|clear, verdict, match, note}` (`clear` removes the review). `verdict` goes only with `changed` (one of same, worse, repaired, cant_tell); `match` only with `wrong_match` and must be `none` or an id from that photo's top 5; the photo must be one the run replaced. Errors: 422 for a wrong type or too long a note, 400 for the rules above, 409 for a run that is not done, 404 for an unknown run. `GET /api/runs/<id>/export.csv` is the CSV. A run id is only compared with the folder names; it is never made into a path. The Host and Origin checks cover these routes too.
 
 ## What a run saves
 
@@ -85,11 +97,14 @@ runs/<date-time>/
   pages/                              the PDF pages that have photos, as PNG
   photos/                             a small JPEG of every new photo
   results.json                        everything the report shows
+  review.json                         reviewer decisions (web app, written on the first review)
   status.json                         state and progress (web app runs only)
   report.html                         open this one
 ```
 
 `report.html` shows summary counts, verdict filter buttons (they need JavaScript; without it every card shows) and one large card for each replaced report photo (PDF page or pages, old image, new image, verdict), worst first. It prints cleanly and links back to the runs list. Below that it lists set-aside photos, photos with no match, older photos beaten by a newer one, and report photos with no new photo. All paths in it are relative, so the folder can be moved.
+
+New `results.json` fields: each report photo has `caption` (the item name, or "") next to `text`; each replaced, newer-found and no-match row has `top` (the 5 closest report photos as `{id, score}`, best first; the score is the cosine similarity); each replaced row has `flags` (the "needs review" reasons, `[]` if none); and `usage` has `calls`, `tokens_in`, `tokens_out`, `seconds` (model time), `run_seconds` (the whole run) and `dollars`. Older runs lack these; their reports and CSV still work.
 
 ## Tests and notebook
 
@@ -150,3 +165,20 @@ uv run python scripts/test2.py
 - **Re-run for free:** with the caches in place, run the same command. It makes no API call, takes a few seconds and rewrites `results/test2/` (`summary.md`, `per_photo.csv`, `wrong_photo.csv`) with identical files. To be sure nothing can call out, set invalid `AZURE_OPENAI_CHAT_*` values in the environment first (the script doesn't override values that are already set), then check that `calls` in `runs/test2/luna/meta.json` hasn't changed. Delete a cache file to redo that part.
 - The scoring functions and the call budget are tested in `tests/test_test2.py` (`uv run pytest -q`).
 - **It keeps the old reader too** (`near_dup=False`), and needs `--allow-api` to make any API call. Without that flag it stops when the cache is missing an answer, so a re-run can't spend money by mistake.
+
+## Test 1b
+
+Test 1b is a harder version of Test 1: the gallery also holds 701 photos from 8 other report PDFs (distractors), SigLIP 2 joins CLIP, DINOv2 and MegaLoc, and a local Qwen3.5 4B is tried as a picker next to the first choice, LightGlue and Luna. The rules were fixed in `plan.md` before the run ("Test 1b rules"), and the result is there too ("Test 1b: done"). Short version: MegaLoc is still the best embedder (104 of 104 top-5 on scored mild and hard photos with the distractors); on those photos Luna picks 94.4% right, the first choice 89.8% (it misses the 90% bar by one photo, because its cutoff rose to 0.2801 once the distractors were added), LightGlue 65.7% and Qwen 0% (its answers use the image number, not the candidate number; see `plan.md`). Under the rule Luna wins; the pipeline default was not changed.
+
+```
+uv run python scripts/test1b.py              # no API call
+uv run python scripts/test1b.py --allow-api  # make the missing Luna calls
+```
+
+- It needs `data/` (all the report PDFs and `old_photos/`, `test_set/`, `test_set_v3/`). It writes to `results/test1b/`: `summary.md` (all the tables), `per_photo.csv`, `calibration.csv` and `distractors.txt`. The files hold names and ids only, no images.
+- **Caches** are in `runs/test1b_cache/` (gitignored): the report photos of the 9 PDFs, the embeddings, the LightGlue counts, `vlm_luna.json` (162 answers), `vlm_qwen.json` (162 answers) and `timing.json`. With the caches in place the command makes no call, takes a few seconds and writes identical files. Delete a cache file to redo that part.
+- **Luna** (the only paid part): without `--allow-api` its column says "not run" and the pass rule is "not decided"; with it, the missing calls are made with the Azure keys in `.env`, capped at 200 calls (`LUNA_CAP`, retries counted). The run used 162 calls, 258,185 input and 34,440 output tokens, $0.043 at $0.10 and $0.50 per 1M.
+- **Qwen runs locally in Ollama** (free, nothing leaves the machine). Install Ollama, run `ollama pull qwen3.5:4b` and keep it running; the script sets `REWALK_VLM_BASE_URL=http://localhost:11434` and `REWALK_VLM_MODEL=qwen3.5:4b` itself, only for the Qwen part. It runs Qwen when `vlm_qwen.json` has no answer (so a first run needs Ollama), and stops the model afterwards to free the GPU.
+- **Local VLM mode** (`rewalk/llm.py`): any code that calls `llm.ask_json`, including the verdicts, talks to a local Ollama model instead of Azure when both `REWALK_VLM_BASE_URL` and `REWALK_VLM_MODEL` are set (the URL may end in `/v1`). It uses Ollama's own `/api/chat` with thinking off, the schema as `format` and temperature 0. **Context:** it sets `num_ctx` to 16384 (`LOCAL_CTX`) on every call, because Ollama otherwise loads the model's full 262144-token context (about 10 GB), which does not fit an RTX 3080 and runs partly on the CPU. 6 images fit easily in 16k. Only the Qwen answers of Test 1b were made this way; the app's default is still Azure.
+- The scoring functions, the call cap, the retry rule and the local-VLM switch are tested in `tests/test_test1b.py` (`uv run pytest -q`).
+- It uses the new reader (`near_dup=True`). Test 1 and Test 2 keep the old one, and their results are not changed by this test.
