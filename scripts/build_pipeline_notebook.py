@@ -60,7 +60,7 @@ report = read_report(PDF, WORK)
 print(report["date"], "|", report["n_pages"], "pages |", len(report["photos"]), "photos |",
       report["logos_dropped"], "logos dropped |", report["merged"], "duplicates merged")
 p = report["photos"][60]
-print(p["id"], "pages", p["pages"], "| sha", p["source_sha256"][:12])
+print(p["id"], "pages", p["pages"], "|", len(p["source_sha256s"]), "copies merged | sha", p["source_sha256"][:12])
 print(p["text"][:300])
 grid([Image.open(WORK / q["path"]) for q in report["photos"][60:65]])
 ''')
@@ -84,7 +84,7 @@ module(match)
 code(r'''
 old_images = [Image.open(WORK / q["path"]).convert("RGB") for q in report["photos"]]
 new_images = [load_image(u["path"]) for u in usable]
-found = match(old_images, new_images, EMBEDDERS["dinov2"], picker="first", embedder_name="dinov2")
+found = match(old_images, new_images, EMBEDDERS["megaloc"], picker="first", embedder_name="megaloc")
 for u, f in list(zip(usable, found))[:3]:
     print(u["name"], "->", f["report"] and report["photos"][f["report"]]["id"], round(f["score"], 3))
     grid([load_image(u["path"])] + [old_images[j] for j in f["top"]])  # the new photo, then its top 5
@@ -120,12 +120,12 @@ md("""
 """)
 code(r'''
 from rewalk.pipeline import run
-results = run(PDF, PHOTOS, WORK / "run_no_verdict", embedder="dinov2", picker="first", verdicts=False)
+results = run(PDF, PHOTOS, WORK / "run_no_verdict", embedder="megaloc", picker="first", verdicts=False)
 print(len(results["replaced"]), "replaced |", len(results["no_match"]), "no match |", len(results["newer_found"]), "newer found")
 ''')
 code(r'''
 # (API) The same run with verdicts: about one VLM call per replaced photo.
-# results = run(PDF, PHOTOS, WORK / "run_with_verdict", embedder="dinov2", picker="first")
+# results = run(PDF, PHOTOS, WORK / "run_with_verdict", embedder="megaloc", picker="first")
 ''')
 
 nb = new_notebook(cells=cells, metadata={

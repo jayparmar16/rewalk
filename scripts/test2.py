@@ -4,6 +4,7 @@ Rules: plan.md, "Test 2 rules (fixed before running, 2026-11-30)". Run from the 
 Matching runs once per set through rewalk.pipeline.run(verdicts=False) (it is deterministic). The 3 verdict runs then call
 rewalk.verdict.get_verdict with the same images and page text the pipeline would use, 8 calls at a time.
 Everything slow is saved under runs/test2/ (gitignored), so a second run makes no API call and writes identical files.
+A missing cached answer stops the script unless you pass --allow-api. The pipeline reads the report the old way (near_dup=False).
 Outputs go to results/test2/ (names and ids only, no images).
 """
 import csv
@@ -156,7 +157,7 @@ def match_sets(meta=None):
         d = MATCH / name
         if not (d / "results.json").exists():
             print(f"Matching {name} ...", flush=True)
-            run_pipeline(test1.PDF, set_dir, out_dir=d, verdicts=False, progress=lambda m: None)
+            run_pipeline(test1.PDF, set_dir, out_dir=d, verdicts=False, near_dup=False, progress=lambda m: None)  # old reader, as in Test 1
             if meta:
                 meta.add(match_seconds=time.time() - start)
             start = time.time()
@@ -262,6 +263,8 @@ def do_calls(matches, qs, gal, gal_images, budget):
             jobs.append((("w", q["key"], wid, sim), lambda args=(out_dir / old["path"], q["path"], old["text"]): wrong_job(budget, *args)))
     if not jobs:
         return verdicts, wrong
+    if not test1.ALLOW_API:  # ponytail: a changed gallery or cache would otherwise spend money without asking
+        sys.exit(f"{len(jobs)} cached answers are missing, so this would make API calls. Re-run with --allow-api if you mean that.")
     print(f"{len(jobs)} calls to make ({sum(j[0][0] == 'v' for j in jobs)} verdicts, {sum(j[0][0] == 'w' for j in jobs)} wrong-photo); "
           f"{budget.m['calls']} of {CAP} already used", flush=True)
     start = time.time()

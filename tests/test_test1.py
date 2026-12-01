@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import pytest  # noqa: E402
+import test1  # noqa: E402
 from test1 import best_cutoff, is_right, pick_with_cutoff  # noqa: E402
 
 
@@ -38,3 +40,11 @@ def test_cutoff_with_two_separate_tied_ranges_takes_the_wider():
 def test_cutoff_with_no_decoys_keeps_everything():
     acc = {"a"}
     assert best_cutoff([(0.9, "a", acc), (0.5, "a", acc)]) <= 0.5  # open range: uses its finite end
+
+
+def test_missing_cached_vlm_answer_stops_unless_allow_api(tmp_path, monkeypatch):
+    monkeypatch.setattr(test1, "CACHE", tmp_path)
+    monkeypatch.setattr(test1, "ALLOW_API", False)
+    monkeypatch.setattr(test1.llm, "ask_json", lambda *a: pytest.fail("the API was called"))
+    with pytest.raises(SystemExit, match="allow-api"):
+        test1.vlm_picks([{"key": "q"}], {"q": ["a"]}, {"q": None}, {"a": None})

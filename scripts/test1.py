@@ -2,6 +2,7 @@
 
 Rules: plan.md, "Test 1 rules (fixed before running, 2026-11-30)". Run from the repo root: `uv run python scripts/test1.py`.
 Everything slow is cached under runs/test1_cache/ (gitignored), so a second run reads the caches and calls no API.
+A missing cached answer stops the script unless you pass --allow-api. The gallery comes from the old reader (near_dup=False).
 Outputs go to results/test1/ (names and ids only, no images).
 """
 import csv
@@ -26,6 +27,7 @@ LEVELS = ["aligned", "mild", "hard"]
 NEG_SKIP = {"meridian_2018", "payne_2018"}
 N_NEG = 20
 SAME_PICTURE = 0.95  # 32x24 grayscale correlation above this means the same picture
+ALLOW_API = "--allow-api" in sys.argv  # ponytail: without it, a missing cached answer stops the script instead of calling the API
 
 
 # ---------- scoring (pure functions, tested in tests/test_test1.py) ----------
@@ -94,7 +96,7 @@ def load_gallery():
     done = CACHE / "report" / "gallery.json"
     if not done.exists():
         print("Reading the Meridian PDF ...", flush=True)
-        rep = pdf.read_report(PDF, CACHE / "report")
+        rep = pdf.read_report(PDF, CACHE / "report", near_dup=False)  # the old reader: the caches and the cutoffs were made on it
         done.write_text(json.dumps({"date": rep["date"], "photos": [{k: p[k] for k in ("id", "path", "source_sha256")} for p in rep["photos"]]}), encoding="utf-8")
     gal = json.loads(done.read_text(encoding="utf-8"))["photos"]
     return gal, [Image.open(CACHE / "report" / p["path"]).convert("RGB") for p in gal]
@@ -205,6 +207,8 @@ def vlm_picks(queries, tops, qimg, gimg):
         ids = tops[q["key"]]
         k = f"{q['key']}|{','.join(ids)}"
         if k not in cache:
+            if not ALLOW_API:
+                sys.exit(f"The cache has no VLM answer for {k}, and this would call the API. Re-run with --allow-api if you mean that.")
             ans = llm.ask_json(match.VLM_PROMPT.format(n=len(ids) + 1, k=len(ids)), [qimg[q["key"]]] + [gimg[g] for g in ids], match.VLM_SCHEMA)
             cache[k] = ans
             jsave("vlm.json", cache)

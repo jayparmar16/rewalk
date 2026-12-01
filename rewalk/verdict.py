@@ -14,7 +14,7 @@ SCHEMA = {
 PROMPT = """You are checking a building condition assessment. Image 1 is an old photo from the report. \
 Image 2 is a newer photo that may show the same item. Both may be AI-edited.
 
-The text of the report page the old photo is on:
+The text of the report page(s) the old photo is on:
 ---
 {text}
 ---

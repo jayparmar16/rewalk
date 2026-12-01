@@ -26,7 +26,7 @@ def save_jpg(im, path, taken=None):
 
 @pytest.fixture
 def pdf_path(tmp_path):
-    """A 6-page PDF dated 2020-01-15 with: a photo, a small icon, a logo on 3 pages, the same photo on 2 pages (two xrefs),
+    """A 6-page PDF dated 2020-01-15 with: a photo, a small icon, a logo on all 6 pages, the same photo on 2 pages (two xrefs),
     a CMYK image (pure red) and an image with a soft mask (opaque green)."""
     doc = pymupdf.open()
     box = pymupdf.Rect(50, 50, 250, 250)
@@ -34,13 +34,13 @@ def pdf_path(tmp_path):
         doc.new_page().insert_text((50, 30), f"Item text on page {i}")
     doc[0].insert_image(box, stream=png(noise(1)))                                   # photo A
     doc[0].insert_image(pymupdf.Rect(300, 50, 360, 110), stream=png(noise(2, (60, 60))))  # icon: too small
-    for page in list(doc)[:3]:
-        page.insert_image(pymupdf.Rect(300, 300, 500, 500), stream=png(noise(3)))      # logo: 3 pages
     doc[1].insert_image(box, stream=png(noise(4)))                                   # photo B on pages 2 and 6
     other = pymupdf.open()  # page 6 comes from another PDF, so its copy of photo B has a different xref
     other.new_page().insert_text((50, 30), "Item text on page 6")
     other[0].insert_image(box, stream=png(noise(4)))
     doc.insert_pdf(other)
+    for page in doc:
+        page.insert_image(pymupdf.Rect(300, 300, 500, 500), stream=png(noise(3)))      # logo: all 6 pages
     cmyk = pymupdf.Pixmap(pymupdf.csCMYK, pymupdf.IRect(0, 0, 200, 200), False)
     cmyk.set_rect(cmyk.irect, (0, 255, 255, 0))
     doc[3].insert_image(box, pixmap=cmyk)

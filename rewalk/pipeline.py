@@ -25,12 +25,13 @@ def run(pdf_path, photos_dir, out_dir=None, **kw):
 
 
 def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="megaloc", picker="first",
-         ask=None, progress=print, verdicts=True):
+         ask=None, progress=print, verdicts=True, near_dup=True):
     """Run everything; writes out_dir/results.json and out_dir/report.html and returns the results dict.
 
     embedder: "clip", "dinov2", "megaloc", or a function(list of PIL images) -> unit vectors (for tests).
     ask: the VLM function ask(prompt, images, schema) -> dict. Defaults to the Azure one.
     progress: called with a short text message at each step.
+    near_dup: False reads the report the old way (exact merge only); Test 1 and Test 2 use that. See pdf.read_report.
     """
     pdf_path, photos_dir = Path(pdf_path), Path(photos_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -42,7 +43,7 @@ def _run(pdf_path, photos_dir, out, *, report_date=None, embedder="megaloc", pic
     (out / "inputs").mkdir(exist_ok=True)
     if pdf_path.resolve() != (out / "inputs" / "report.pdf").resolve():  # the web app saves uploads straight there
         shutil.copy(pdf_path, out / "inputs" / "report.pdf")
-    report = pdf.read_report(pdf_path, out, report_date)
+    report = pdf.read_report(pdf_path, out, report_date, near_dup)
     progress(f"Report dated {report['date']}: {len(report['photos'])} photos on {report['n_pages']} pages")
 
     progress("Reading the new photos")
