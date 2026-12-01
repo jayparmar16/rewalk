@@ -84,3 +84,25 @@ def test_inputs_already_in_the_run_folder_are_not_copied_onto_themselves(pdf_pat
     save_jpg(noise(1), out / "inputs" / "photos" / "a.jpg", "2026:11:14 12:00:00")
     res = run(out / "inputs" / "report.pdf", out / "inputs" / "photos", out, embedder=fake, progress=lambda m: None)
     assert res["pdf"] == "report.pdf" and (out / "report.html").exists()
+
+
+def test_report_html_has_summary_filters_pages_and_escapes_everything(tmp_path):
+    from rewalk import web_report
+    evil = "<script>alert(1)</script>"
+    ph = lambda i, pages: {"id": i, "pages": pages, "path": f"report_photos/{i}.jpg"}
+    rep = lambda i, v: {"report_photo": i, "name": "new_" + i + ".jpg", "image": f"photos/{i}.jpg", "date": "2026-11-14T12:00:00", "score": 0.5, "verdict": v}
+    v = lambda k, reason: {"same_item": "yes", "verdict": k, "reason": reason}
+    res = {"pdf": evil + ".pdf", "created": "2026-11-30T10:00:00", "report_date": "2018-03-14",
+           "settings": {"embedder": "megaloc", "picker": "first", "verdicts": True},
+           "report": {"photos": [ph("a", [30, 156]), ph("b", [2]), ph("c", [3]), ph("d", [4])]},
+           "pages": {"30": "pages/p030.png", "156": "pages/p156.png", "2": "pages/p002.png"},
+           "replaced": [rep("b", v("same", "same wall")), rep("a", v("worse", evil)), rep("c", {"error": evil}), rep("d", None)],
+           "set_aside": [{"name": evil, "image": None, "reason": "needs a date"}],
+           "no_match": [], "newer_found": [], "no_new_photo": ["d"]}
+    web_report.write_report(res, tmp_path / "report.html")
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "<script>alert(1)" not in html and html.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 4
+    assert "AI-edited" in html and 'href="../../"' in html and "pages 30, 156" in html and 'loading="lazy"' in html
+    assert '<li><b>4</b><span>Replaced</span>' in html and '<li><b>1</b><span>Worse</span>' in html and '<li><b>2</b><span>No verdict</span>' in html
+    assert 'data-f="worse"' in html and 'data-f="cant_tell"' in html and "<button" in html and 'data-f="none"' in html
+    assert html.index('data-v="worse"') < html.index('data-v="same"') < html.index('data-v="none"')  # worst first

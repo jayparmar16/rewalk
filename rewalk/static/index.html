@@ -5,101 +5,237 @@
 <title>Re-Walk</title>
 <link rel="icon" href="data:,">  <!-- no favicon: stops a 404 on /favicon.ico -->
 <style>
-  body { font: 15px/1.4 system-ui, sans-serif; max-width: 1000px; margin: 2em auto; padding: 0 1em; color: #222; }
-  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1em; }
-  label { display: block; margin: .5em 0; }
+  :root {
+    --bg: #f6f7f9; --card: #fff; --fg: #1f2328; --muted: #5b636d; --line: #d6dae0;
+    --accent: #1d4ed8; --btn: #1d4ed8; --accent-fg: #fff; --ok: #15803d; --bad: #b91c1c; --warn: #b45309; --idle: #4b5563;
+    --errfg: #b91c1c; --track: #e3e6ea; --code: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --card: #1d2125; --fg: #e6e8ea; --muted: #9aa3ad; --line: #343a41;
+      --accent: #5b8def; --accent-fg: #fff; --errfg: #f87171; --track: #2d333a; --code: #14171a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); margin: 0; padding: 1.2rem 1rem 3rem; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; margin: 0 0 .2rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .8rem; }
+  .lead { color: var(--muted); margin: 0 0 1.2rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; margin-bottom: 1.2rem; }
+
+  /* form */
+  .drops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+  .drop { position: relative; display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-height: 6.5rem; padding: .8rem;
+          border: 2px dashed var(--line); border-radius: 8px; text-align: center; cursor: pointer; }
+  .drop:hover, .drop.over { border-color: var(--accent); }
+  .drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop.has { border-style: solid; border-color: var(--ok); }
+  .drop.bad { border-color: var(--bad); }
+  .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .drop b { font-size: 1rem; }
+  .drop .hint { color: var(--muted); font-size: .85rem; }
+  .drop .chosen { color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+  .opts label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; color: var(--muted); }
+  select, input[type=date] { font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-height: 2.4rem; }
+  .check { flex-direction: row !important; align-items: center; gap: .5rem !important; color: var(--fg) !important; }
+  .go { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  button, .btn { font: inherit; display: inline-block; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+                 color: var(--fg); cursor: pointer; text-decoration: none; min-height: 2.4rem; }
+  button.primary, .btn.primary { background: var(--btn); border-color: var(--btn); color: var(--accent-fg); font-weight: 600; }
+  button:disabled { opacity: .6; cursor: default; }
+  #msg { color: var(--errfg); font-weight: 600; overflow-wrap: anywhere; }
+  #msg.okmsg { color: var(--ok); }
+
+  /* badges and the live run */
+  .badge { display: inline-block; padding: .05rem .65rem; border-radius: 999px; color: #fff; font-size: .85rem; font-weight: 700; }
+  .badge.queued { background: var(--idle); } .badge.running { background: var(--btn); }
+  .badge.done { background: var(--ok); } .badge.failed { background: var(--bad); }
+  .live-head { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-bottom: .6rem; }
+  .live-head h2 { margin: 0; overflow-wrap: anywhere; }
+  .bar { height: 12px; background: var(--track); border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 6px; width: 0; transition: width .3s; }
+  .bar.done > div { background: var(--ok); width: 100%; } .bar.failed > div { background: var(--bad); width: 100%; }
+  .bar.wait > div { width: 35%; animation: slide 1.4s ease-in-out infinite alternate; }
+  @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
+  @media (prefers-reduced-motion: reduce) { .bar.wait > div { animation: none; width: 100%; opacity: .5; } .bar > div { transition: none; } }
+  #step { margin: .5rem 0; overflow-wrap: anywhere; }
+  #steperr { color: var(--errfg); font-weight: 600; overflow-wrap: anywhere; }
+  #logbox summary { cursor: pointer; color: var(--muted); padding: .3rem 0; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .9rem; max-height: 16em; overflow: auto; margin: .3rem 0 0; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* runs */
   table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
-  tr.pick { cursor: pointer; }
-  .failed { color: #b91c1c; } .done { color: #15803d; }
-  pre { background: #f3f4f6; padding: .5em 1em; max-height: 14em; overflow: auto; }
-  #msg { color: #b91c1c; }
+  th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  td.name { max-width: 16rem; overflow-wrap: anywhere; }
+  td.when { white-space: nowrap; }
+  .small { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+  .err { color: var(--errfg); font-size: .9rem; margin: .3rem 0 0; overflow-wrap: anywhere; max-width: 28rem; }
+  .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .empty { color: var(--muted); }
+
+  @media (max-width: 760px) {
+    .drops { grid-template-columns: 1fr; }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tr { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; margin-bottom: .7rem; }
+    td { border: 0; padding: .2rem 0; max-width: none !important; white-space: normal !important; }
+    td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: .8rem; }
+  }
 </style>
+<main>
 <h1>Re-Walk</h1>
-<p>Bring a Property Condition Assessment's photos up to date. Some photos in a report may be AI-edited.</p>
+<p class="lead">Bring a Property Condition Assessment's photos up to date. Some photos in a report may be AI-edited.</p>
 
-<form id="form">
-  <fieldset>
-    <legend>New run</legend>
-    <label>Report (PDF) <input type="file" name="pdf" accept=".pdf,application/pdf" required></label>
-    <label>Photo folder <input type="file" id="folder" webkitdirectory multiple></label>
-    <label>or some photo files <input type="file" id="files" accept=".jpg,.jpeg,.png,.heic,.heif" multiple></label>
-    <label>Report date (leave empty to read it from the PDF) <input type="date" name="report_date"></label>
-    <label>Embedder
-      <select name="embedder"><option>clip</option><option>dinov2</option><option selected>megaloc</option></select></label>
-    <label>Picker
-      <select name="picker"><option selected>first</option><option>lightglue</option><option>vlm</option></select></label>
-    <label><input type="checkbox" id="verdicts" checked> Get verdicts (needs the Azure keys in .env)</label>
-    <button>Start</button> <span id="msg"></span>
-  </fieldset>
-</form>
+<section>
+  <h2>New run</h2>
+  <form id="form" novalidate>
+    <div class="drops">
+      <label class="drop" id="drop-pdf"><b>Report (PDF)</b><span class="hint">Drop the PDF here or click to choose</span>
+        <span class="chosen" id="what-pdf"></span>
+        <input type="file" name="pdf" accept=".pdf,application/pdf"></label>
+      <label class="drop" id="drop-folder"><b>Photo folder</b><span class="hint">Drop a folder here or click to choose</span>
+        <span class="chosen" id="what-folder"></span>
+        <input type="file" id="folder" webkitdirectory multiple></label>
+      <label class="drop" id="drop-files"><b>Or some photo files</b><span class="hint">.jpg, .png, .heic</span>
+        <span class="chosen" id="what-files"></span>
+        <input type="file" id="files" accept=".jpg,.jpeg,.png,.heic,.heif" multiple></label>
+    </div>
+    <div class="opts">
+      <label>Report date (empty: read it from the PDF)<input type="date" name="report_date"></label>
+      <label>Embedder
+        <select name="embedder"><option>clip</option><option>dinov2</option><option selected>megaloc</option></select></label>
+      <label>Picker
+        <select name="picker"><option selected>first</option><option>lightglue</option><option>vlm</option></select></label>
+      <label class="check"><input type="checkbox" id="verdicts" checked> Get verdicts (needs the Azure keys in .env)</label>
+    </div>
+    <div class="go"><button class="primary" id="start">Start</button><span id="msg" role="alert"></span></div>
+  </form>
+</section>
 
-<div id="current" hidden>
-  <h2>Progress: <span id="curid"></span></h2>
-  <pre id="log"></pre>
-</div>
+<section id="current" hidden>
+  <div class="live-head"><h2 id="curid"></h2><span class="badge" id="curstate"></span></div>
+  <div class="bar wait" id="bar" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+  <p id="step" aria-live="polite"></p>
+  <p id="steperr" hidden></p>
+  <details id="logbox" open><summary>Full log</summary><pre id="log" tabindex="0"></pre></details>
+</section>
 
-<h2>Runs</h2>
-<table>
-  <thead><tr><th>Started</th><th>Report</th><th>Options</th><th>State</th><th>Replaced</th><th>Set aside</th><th>No match</th><th>Report</th></tr></thead>
-  <tbody id="runs"></tbody>
-</table>
+<section>
+  <h2>Runs</h2>
+  <table>
+    <thead><tr><th>Started</th><th>Report</th><th>Options</th><th>State</th><th>Results</th><th></th></tr></thead>
+    <tbody id="runs"></tbody>
+  </table>
+  <p class="empty" id="none" hidden>No runs yet.</p>
+</section>
+</main>
 
 <script>
 // All text from the server goes in with textContent, never innerHTML.
+const $ = (id) => document.getElementById(id);
 let current = null;   // the run whose log is shown
 let polling = false;  // true until the shown run is seen finished
+let stick = true;     // keep the log at the bottom (until the user scrolls up)
+let lastRuns = "";    // the last list drawn, so an unchanged list is not rebuilt (that would drop keyboard focus)
 
 function pick(id) {
   current = id;
   polling = true;
-  document.getElementById("curid").textContent = id;
-  document.getElementById("current").hidden = false;
+  stick = true;
+  $("curid").textContent = id;
+  $("current").hidden = false;
 }
 
-function cell(tr, text, cls) {
+function el(tag, text, cls) {
+  const x = document.createElement(tag);
+  if (text !== undefined) x.textContent = text;
+  if (cls) x.className = cls;
+  return x;
+}
+
+function cell(tr, label, ...kids) {
   const td = tr.insertCell();
-  td.textContent = text;
-  if (cls) td.className = cls;
+  if (label) td.dataset.label = label;
+  td.append(...kids);
   return td;
 }
 
 function row(r) {
   const tr = document.createElement("tr");
-  tr.className = "pick";
-  tr.title = "Show the full log";
-  tr.onclick = () => { pick(r.id); refresh(); };
   const o = r.options || {};
-  cell(tr, r.created.replace("T", " "));
-  cell(tr, r.pdf);
-  cell(tr, [o.embedder, o.picker, o.verdicts ? "verdicts" : "no verdicts", o.report_date].filter(Boolean).join(" / "));
-  const state = r.state === "failed" ? "failed: " + r.error
-    : r.state === "running" ? "running: " + (r.progress[0] || "") : r.state;
-  cell(tr, state, r.state);
-  for (const k of ["replaced", "set_aside", "no_match"]) cell(tr, r.counts ? r.counts[k] : "");
-  const td = cell(tr, "");
+  const step = r.state === "running" ? r.progress[0] || "" : "";
+  const state = [el("span", r.state, "badge " + r.state)];
+  if (step) state.push(el("div", step, "small"));
+  if (r.state === "failed") state.push(el("p", r.error || "failed", "err"));
+  const counts = r.counts ? el("span", `${r.counts.replaced} replaced, ${r.counts.set_aside} set aside, ${r.counts.no_match} no match`) : "";
+  const log = el("button", "Log");
+  log.type = "button";
+  log.dataset.focus = r.id;
+  log.onclick = () => { pick(r.id); refresh(); $("current").scrollIntoView({ block: "nearest" }); };
+  const actions = [log];
   if (r.state === "done") {
-    const a = document.createElement("a");
+    const a = el("a", "Open report", "btn primary");
     a.href = "/runs/" + encodeURIComponent(r.id) + "/report.html";
-    a.textContent = "open";
-    td.append(a);
+    actions.unshift(a);
   }
+  cell(tr, "Started", r.created.replace("T", " ")).className = "when";
+  cell(tr, "Report", r.pdf).className = "name";
+  cell(tr, "Options", el("span", [o.embedder, o.picker, o.verdicts ? "verdicts" : "no verdicts", o.report_date].filter(Boolean).join(" / "), "small"));
+  cell(tr, "", ...state);
+  cell(tr, r.counts ? "Results" : "", counts);
+  cell(tr, "", el("div", undefined, "actions")).firstChild.append(...actions);
   return tr;
+}
+
+// "Verdict 7/26: p030_2" gives a percentage; any other step has no known length.
+function showStep(r) {
+  const last = r.progress[r.progress.length - 1] || "";
+  const m = /^Verdict (\d+)\/(\d+)/.exec(last);
+  const bar = $("bar");
+  bar.className = "bar " + (r.state === "done" || r.state === "failed" ? r.state : m ? "" : "wait");
+  const pct = m ? Math.round((100 * m[1]) / m[2]) : r.state === "done" ? 100 : null;
+  if (pct === null) bar.removeAttribute("aria-valuenow"); else bar.setAttribute("aria-valuenow", pct);
+  bar.firstElementChild.style.width = m && r.state !== "done" ? pct + "%" : "";
+  const badge = $("curstate");
+  badge.textContent = r.state;
+  badge.className = "badge " + r.state;
+  $("step").textContent = r.state === "queued" ? "Waiting for the earlier runs to finish"
+    : r.state === "done" ? "Done" : r.state === "failed" ? "Stopped" : m ? `${last} (${pct}%)` : last;
+  $("steperr").hidden = !r.error;
+  $("steperr").textContent = r.error ? "Failed: " + r.error : "";
 }
 
 async function refresh() {
   try {
     const runs = await (await fetch("/api/runs")).json();
-    document.getElementById("runs").replaceChildren(...runs.map(row));
+    const now = JSON.stringify(runs);
+    if (now !== lastRuns) {
+      lastRuns = now;
+      const had = document.activeElement && document.activeElement.dataset.focus;
+      $("runs").replaceChildren(...runs.map(row));
+      $("none").hidden = runs.length > 0;
+      if (had) { const b = document.querySelector(`[data-focus="${CSS.escape(had)}"]`); if (b) b.focus(); }
+    }
     if (!current) {  // a reload while a run is going: pick it up again
       const active = runs.find((r) => r.state === "queued" || r.state === "running");
       if (active) pick(active.id);
     }
     if (current && polling) {
       const r = await (await fetch("/api/runs/" + encodeURIComponent(current))).json();
-      const log = document.getElementById("log");
-      log.textContent = r.progress.join("\n") + (r.error ? "\nFAILED: " + r.error : "");
-      log.scrollTop = log.scrollHeight;  // the box is short: show the newest line, not the first
+      showStep(r);
+      const log = $("log"), text = r.progress.join("\n") + (r.error ? "\nFAILED: " + r.error : "");
+      if (log.textContent !== text) {
+        // Follow the newest line only if the reader is already at the bottom, so scrolling up to read stays put.
+        const atBottom = stick || log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+        log.textContent = text;
+        if (atBottom) log.scrollTop = log.scrollHeight;
+        stick = false;
+      }
       if (r.state === "done" || r.state === "failed") polling = false;
     }
   } catch (e) { /* the app may be restarting; try again next second */ }
@@ -108,25 +244,56 @@ async function refresh() {
 setInterval(refresh, 1000);
 refresh();
 
-document.getElementById("form").addEventListener("submit", async (ev) => {
+// What each picker has chosen, written under its box; the boxes are labels over transparent file inputs, so dropping works natively.
+function what() {
+  const f = $("form").elements.pdf.files;
+  $("what-pdf").textContent = f.length ? f[0].name : "";
+  $("drop-pdf").classList.toggle("has", f.length > 0);
+  for (const k of ["folder", "files"]) {
+    const n = $(k).files.length;
+    $("what-" + k).textContent = n ? n + (n === 1 ? " file" : " files") + " selected" : "";
+    $("drop-" + k).classList.toggle("has", n > 0);
+  }
+  for (const d of document.querySelectorAll(".drop")) d.classList.remove("bad");
+}
+$("form").addEventListener("change", what);
+for (const d of document.querySelectorAll(".drop")) {
+  d.addEventListener("dragenter", () => d.classList.add("over"));
+  for (const t of ["dragleave", "drop"]) d.addEventListener(t, () => d.classList.remove("over"));
+}
+
+$("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const msg = document.getElementById("msg");
+  const msg = $("msg"), form = ev.target;
+  msg.className = "";
   msg.textContent = "";
-  const fd = new FormData(ev.target);
-  fd.set("verdicts", document.getElementById("verdicts").checked ? "true" : "false");
-  for (const input of ["folder", "files"])
-    for (const f of document.getElementById(input).files) fd.append("photos", f, f.name);
-  msg.textContent = "Uploading...";
+  const pdf = form.elements.pdf.files, photos = [...$("folder").files, ...$("files").files];
+  if (!pdf.length) { $("drop-pdf").classList.add("bad"); msg.textContent = "Choose the report as a .pdf file first."; return; }
+  if (!photos.length) {
+    $("drop-folder").classList.add("bad"); $("drop-files").classList.add("bad");
+    msg.textContent = "Choose a photo folder or some photo files first.";
+    return;
+  }
+  const fd = new FormData(form);
+  fd.set("verdicts", $("verdicts").checked ? "true" : "false");
+  for (const f of photos) fd.append("photos", f, f.name);
+  msg.textContent = "Uploading, this can take a while for a big folder...";
+  $("start").disabled = true;
   const res = await fetch("/api/runs", { method: "POST", body: fd }).catch(() => null);
+  $("start").disabled = false;
   if (!res) { msg.textContent = "Could not reach the app."; return; }
-  msg.textContent = "";
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     msg.textContent = res.status === 413 ? "That upload is too big (the limit is 4 GB)."
       : typeof body.detail === "string" ? body.detail : "The upload was not accepted.";
     return;
   }
-  pick((await res.json()).id);
+  const { id } = await res.json();
+  form.reset();  // the files are saved on the server now; don't keep them in the form
+  what();
+  msg.className = "okmsg";
+  msg.textContent = "Started.";
+  pick(id);
   refresh();
 });
 </script>
