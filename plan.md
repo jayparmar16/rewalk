@@ -820,6 +820,13 @@ Why (the user's research pick, "Option 3" in `research_options.md`): off-the-she
 - **Figures** (`results/test4/figures/`): one example strip per category (Photo 1 warped, Photo 2, heatmap overlay, boxes); detection rate against severity per arm (with ranges); the AUROC bar.
 - **Cost:** about 3 arms x 125 calls plus 150 ladder calls, about 525 Luna calls, under about $1; the harness stops at $2. The developer builds and runs only the free parts and a 5-pair smoke test (about $0.02). The full paid run waits for the user's go-ahead with the cost shown.
 - **Results:** `results/test4/`; cache `runs/test4_cache/`.
+- **Amendment (2026-12-01, before any paid arm ran; only the 5-pair A2 smoke test had been made, and it is discarded):** the free run showed that scaling each map to 0–1 gives every map, even an unchanged one, three bright boxes, and that the raw score carries the signal (e.g. p029_2 minor 0.70 vs its same 0.39). The user approved these changes:
+  - **Regions use the raw map** (1 − cosine, smoothed, not scaled). The threshold **T** is the 95th percentile, over the 25 "same" pairs, of each pair's highest raw patch score. It is set on the check-only "same" pairs, and is said so in the results. A region is a connected area with raw > T, at least 2 x 2 patches, padded by 15%, ranked by mean raw score, top 3. **If a pair has no region, A2 sends no close-ups and no added line** (it equals A1 for that pair).
+  - **A3 (outlines) is dropped.** It is replaced by **A4, aligned + zoom grid**, which uses no change map. Both photos (aligned) are cut into 2 x 2 equal quarters. After the full photos come 4 pairs, `Quarter k (top left / top right / bottom left / bottom right), Photo 1:` and `…, Photo 2:`, each enlarged to 768 px on the long side. Added line, after the report text: "After the two photos come close-ups of the four quarters of both photos (top left, top right, bottom left, bottom right; Photo 1 then Photo 2), so you can look at small details. Check every quarter."
+  - **Best arm** among A1, A2 and A4 by right on the 100; a tie goes to the simpler (A1 < A2 < A4). The ladder runs A0 and the best arm, as before.
+  - **The vision-only AUROC is reported on the raw score first,** with the scaled score beside it.
+  - **Cost:** about 450 Luna calls, about $0.40; the stop stays at $2.
+
 
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
