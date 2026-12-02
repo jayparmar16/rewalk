@@ -849,6 +849,34 @@ Why (the user's research pick, "Option 3" in `research_options.md`): off-the-she
   - **The vision-only AUROC is reported on the raw score first,** with the scaled score beside it.
   - **Cost:** about 450 Luna calls, about $0.40; the stop stays at $2.
 
+### Test 5 rules: selective prediction — how much can be automated safely? (fixed before running, 2026-12-01)
+
+Why ("Option 4" in `research_options.md`, lean Path B): Test 3b reaches 91/100 on Dallas, and Test 4 showed that classic-vision alignment, change maps and zoom do not improve sensitivity (`d′` 1.58 vs 1.42) while identical requests still vary on about 7% of pairs. Because Re-Walk now builds an updated PDF from approved photos, the practical question is: **how much of a report can be auto-approved at low error (<= 5% risk / >= 95% precision), and what must go to a human reviewer?** Running the exact same Test 3b prompt on Qwen3.5 4B (thinking off, free local) also answers the open question in `research_reasoning.md`: whether describe-then-compare helps the 4B model as much as Luna. These rules are not changed after the results are in.
+
+- **Pairs:** the 125 Dallas pairs of Test 3b (100 scored: minor, moderate, severe, repaired; plus the 25 `same` AI redraws). Every selective-prediction metric is reported on **both** (1) **all 125 pairs** (realistic mix with false-alarm risk; AI-redraw caveat noted) and (2) the **100 scored pairs** (clean ground truth). As a free cross-check (0 calls), the same metrics are computed on the cached **Meridian Test 2** runs (`runs/test2/luna/run_1..3`, 231 matched pairs, `k = 3`).
+- **Prompt, images and schema:** Test 3b's exact `SYSTEM`, `PROMPT`, `SCHEMA`, `LABELS`, and Lanczos-enlarged Photo 1 (unchanged). One retry per invalid or refused call (Azure `BadRequestError` / content filter counts as invalid, same as Test 4); a second failure is recorded as `verdict: None` (counts as wrong and as its own vote).
+- **Arms (`k = 5` independent runs per pair):**
+  - **Luna (`luna`):** `gpt-6-luna`, `reasoning_effort: high`, `detail: high`. Run 1 is reused read-only from Test 3b's cache (`runs/test3_cache/luna_high_v2/run_1.json`); runs 2 to 5 are 4 new runs (500 calls) cached in `runs/test5_cache/luna/run_<2..5>.json`.
+  - **Qwen (`qwen`):** local Ollama `qwen3.5:4b`, `think: off`, `num_ctx: 32768`, default sampling (`REWALK_VLM_TEMPERATURE` unset). 5 runs (625 calls, free) cached in `runs/test5_cache/qwen/run_<1..5>.json`.
+- **Majority verdict and vote confidence (per pair, across the `k` runs):**
+  - Valid votes are the answers with `verdict` in `{same, worse, repaired, cant_tell}`. Invalid answers (`None`) each count as a non-matching wrong vote (so 4 `worse` + 1 invalid has agreement 4/5).
+  - If one valid verdict has strictly more votes than every other valid verdict, it is the **majority verdict** and `agreement = top_count / k`. If two or more valid verdicts tie for top count (or no run is valid), `tied = True`, majority verdict is `None` (wrong if forced at 100% coverage), and it ranks below any non-tied pair with the same `top_count`.
+  - Ties in `agreement` are broken by lower Shannon entropy of the `k`-vote distribution (`-H(p)`), so `3-2` ranks above `3-1-1`.
+- **Selective-prediction policies (all evaluated with zero fitted parameters):**
+  1. **Vote agreement (`agree`):** auto-approve pairs with `not tied` and `agreement >= tau` for `tau` in `{5/5, 4/5, 3/5}` (plus full 100% coverage).
+  2. **App class rule (`flag_same`, matching `rewalk/pipeline.py`):** auto-approve only pairs whose majority verdict is `worse` or `repaired` and whose winning votes all have `same_item == "yes"`; hold `same`, `cant_tell`, and ties for human review.
+  3. **Combined (`agree + flag_same`):** auto-approve only pairs that pass `flag_same` **and** have `agreement >= tau` (`5/5`, `4/5`, `3/5`).
+- **Metrics (with 95% scene-level bootstrap intervals over the 25 Dallas photos, 2000 draws, seed 0):**
+  - Single-run accuracy (each of the 5 runs and their mean) vs **5-run majority accuracy** (all 100, by category, and on the 25 `same`).
+  - **Unanimous (`5/5`) share** and **unanimous error rate** (how often a 5/5 answer is still wrong — measuring overconfidence).
+  - For each policy and threshold: **coverage** (share auto-approved), **risk** (error rate among auto-approved) and **precision** (`1 - risk`), plus **highest coverage at <= 5% risk** (and at <= 10% risk).
+  - **AURC** (Area Under the Risk–Coverage curve, using exact expected risk over ties at the same score) alongside the **Oracle AURC** and random-abstention baseline (overall error rate).
+  - Cost and time per 100 pairs and per 26-item report for `k = 1`, `k = 3` and `k = 5`.
+- **Figures** (`results/test5/figures/`): (1) `risk_coverage.png` (2 panels: all 125 pairs and 100 scored pairs; Luna and Qwen `agree` curves, `agree + flag_same` operating points, oracle, and a dashed 5% risk target line); (2) `agreement_breakdown.png` (counts of `5/5`, `4/5`, `<=3/5` split by right vs wrong across categories for Luna and Qwen).
+- **Cost:** Luna 500 new calls (about $0.24 at $0.10 in / $0.50 out per 1M); hard stop `CAP = $0.60` (new spend in `runs/test5_cache/luna/`). Qwen is free (local). Paid calls require `--go`; running without flags scores whatever is cached plus the free Meridian cross-check.
+- **Results:** `results/test5/` (`summary.md`, `per_pair.csv`, `risk_coverage.csv`, `figures/`); cache `runs/test5_cache/`.
+
+
 
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
