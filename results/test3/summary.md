@@ -12,6 +12,7 @@ Baselines: always "worse" 75 of 100; always "repaired" 25 of 100.
 | luna_high | mean | 12.0 | 19.7 | 24.7 | 23.0 | **79.3** | |
 | luna_default | 1 | 11/25 | 20/25 | 24/25 | 23/25 | **78/100** | 100 |
 | qwen | 1 | 9/25 | 18/25 | 22/25 | 25/25 | **74/100** | 99 |
+| qwen_nothink | 1 | 15/25 | 16/25 | 22/25 | 18/25 | **71/100** | 97 |
 
 ## Answers per category (all runs pooled)
 
@@ -29,12 +30,17 @@ Baselines: always "worse" 75 of 100; always "repaired" 25 of 100.
 | qwen | moderate | 18 | 0 | 7 | 0 | 0 |
 | qwen | severe | 22 | 1 | 2 | 0 | 0 |
 | qwen | repaired | 0 | 25 | 0 | 0 | 0 |
+| qwen_nothink | minor | 15 | 3 | 6 | 1 | 0 |
+| qwen_nothink | moderate | 16 | 1 | 7 | 1 | 0 |
+| qwen_nothink | severe | 22 | 0 | 3 | 0 | 0 |
+| qwen_nothink | repaired | 3 | 18 | 4 | 0 | 0 |
 
 ## Consistency, cost and time
 
 - **luna_high:** 300 answers, 1592 tokens in and 223 out per answer (157 reasoning), 4.0 s per answer, $0.081 in all; the same answer in all 3 runs on 94 of 100 pairs.
 - **luna_default:** 100 answers, 1592 tokens in and 182 out per answer (0 reasoning), 4.7 s per answer, $0.025 in all.
 - **qwen:** 100 answers, 1381 tokens in and 3800 out per answer (0 reasoning), 31.6 s per answer, free (local).
+- **qwen_nothink:** 100 answers, 1355 tokens in and 125 out per answer (0 reasoning), 7.8 s per answer, free (local).
 
 ## Misses (every run)
 
@@ -150,5 +156,34 @@ Baselines: always "worse" 75 of 100; always "repaired" 25 of 100.
 | qwen | 1 | p047_2|minor | worse | same | 1. Is it the same item? Yes, both photos show an exterior stairwell with concrete treads and walls, consistent with the description of the "exterior concrete stairwells". The camera angle and lighting differ, but the str |
 | qwen | 1 | p048_1|minor | worse | same | [Photo 1 shows a rusty vertical/diagonal pipe segment which is blurry. Photo 2 shows the same pipe segment (or extension) in clearer resolution. The pipe in both photos exhibits heavy surface rust and corrosion. No signs |
 | qwen | 1 | p049_1|minor | worse | same | The equipment visible in both photos consists of electrical enclosures showing significant surface rust and corrosion. Photo 1 shows two large grey metal cabinets side-by-side with heavy oxidation on edges and corners, c |
+| qwen_nothink | 1 | p018_1|minor | worse | same | The deficiency described - spalled concrete with exposed reinforcement from moisture-related corrosion at planter/entry locations - is clearly visible in both photos, showing deteriorated concrete sections with corroded  |
+| qwen_nothink | 1 | p018_1|moderate | worse | same | The condition has not changed; the exposed rusted rebar and spalled concrete are present in both photos. |
+| qwen_nothink | 1 | p018_2|severe | worse | same | The same concrete wall is visible in both photos (verified by the unchanging roofline and gravel roof below). The deficiency mentioned in the report—‘minor cracking’—is clearly present in both images: Photo 1 shows a dia |
+| qwen_nothink | 1 | p018_2|repaired | repaired | same | The item is the same (the concrete wall at the same location). The deficiency described—a diagonal crack—is clearly present and unaltered in both photos; there is no new damage, missing damage, or replacement visible. |
+| qwen_nothink | 1 | p019_1|moderate | worse | same | Photo 1 and Photo 2 both show the same roof expansion joint between two large, square concrete pavers. The surrounding context is identical: a black rope cable runs horizontally across the middle of the frame (cutting of |
+| qwen_nothink | 1 | p019_1|severe | worse | same | The photos are clearly of the same item: a deteriorated expansion joint on a concrete roof, confirmed by the fixed steel cables visible in both images. While there is improved clarity and lighting in Photo 2 (due to bein |
+| qwen_nothink | 1 | p020_1|repaired | repaired | worse | The item matches: both photos show the same concrete step described in the report. However, the condition is clearly worse in Photo 2. The central crack mentioned in the deficiency is much wider and shows more pronounced |
+| qwen_nothink | 1 | p026_2|repaired | repaired | worse | Photo 1 is a low-quality, older image showing an office corner with a black bin and a framed picture propped against blue cubicles. There is a general discoloration or stain near the bottom left, but it's too blurry to a |
+| qwen_nothink | 1 | p029_2|minor | worse | same | The deficiency noted in the old report concerns the installation of water heaters on temporary shipping pallets and un-insulated piping. In both Photo 1 (old) and Photo 2 (new), two domestic water heaters are clearly vis |
+| qwen_nothink | 1 | p029_2|moderate | worse | same | The same item (domestic water heaters) is visible in both photos. The deficiency described—installing on temporary shipping pallets rather than permanent equipment supports—is present in Photo 1 and remains unaddressed i |
+| qwen_nothink | 1 | p029_2|repaired | repaired | same | The report identifies two specific deficiencies: installation on temporary shipping pallets and lack of insulation on hot water distribution piping.  1. **Location:** The item is present in both photos, showing the same  |
+| qwen_nothink | 1 | p032_5|minor | worse | same | The pipes are identical—their shape, routing, and position relative to surrounding structures do not change—so this is the same item. The deficiency described (severe corrosion on condenser water distribution piping) is  |
+| qwen_nothink | 1 | p032_5|moderate | worse | same | The item identified is the mechanical/HVAC condenser water piping, which remains consistent between both photos and is clearly visible in each image. In both photographs, the piping exhibits noticeable rust and corrosion |
+| qwen_nothink | 1 | p041_1|minor | worse | same | The black material at the plaza deck topping slab joints and expansion joints in both photos indicates failed sealant joints that allow water penetration. No new defects are visible between the two photos, and there is n |
+| qwen_nothink | 1 | p042_1|minor | worse | same | In both photos, the same damaged section of the concrete slab is visible—characterized by spalling and exposed reinforcing steel (visible as small metallic pieces). While Photo 2 appears sharper and possibly taken from a |
+| qwen_nothink | 1 | p042_1|repaired | repaired | worse | Yes, this is the same location and structural element (a slab-on-ground with a long repair patch), though photographed from slightly different angles. The old report’s deficiency—spalling/concrete damage—is present in bo |
+| qwen_nothink | 1 | p042_2|moderate | worse | repaired | The two photos are clearly of the same location: a sloped concrete beam under an overhang, with spalling exposing rusting rebar and an adjacent ceiling structure. The items in both photos match - deteriorated concrete wi |
+| qwen_nothink | 1 | p044_1|moderate | worse | same | The "item" in the report is the gutter/downspout system whose discharge onto the floor causes standing water. In both photos that same area — the drainage path near the support columns and the wet floor directly below wh |
+| qwen_nothink | 1 | p044_2|minor | worse | cant_tell | The deficiency is a deteriorated expansion joint, indicated by its visible deterioration and wear over time. However, this assessment cannot be verified from the provided images alone. |
+| qwen_nothink | 1 | p044_3|repaired | repaired | same | The wall behind the car displays efflorescence (salt deposits) and moisture staining on both photos, confirming this is the same structural deficiency noted in the old report. The condition has not changed between visits |
+| qwen_nothink | 1 | p045_1|minor | worse | repaired | The condition of the structural wall has deteriorated significantly between visits. The diagonal crack and efflorescence are still present, indicating ongoing moisture migration (consistent with the old report's warning) |
+| qwen_nothink | 1 | p045_1|moderate | worse | same | The deficiency in the old report is a diagonal crack with efflorescence. In both photos, that same diagonal crack on the western wall is clearly visible and still shows prominent white efflorescence running down its leng |
+| qwen_nothink | 1 | p045_1|repaired | repaired | same | The photos document the same concrete corner structure (retaining wall/ramp slab) in the parking garage. The deficiency of 'diagonal cracks with efflorescence' is clearly visible as dark, streaky vertical marks running d |
+| qwen_nothink | 1 | p045_2|moderate | worse | cant_tell | The photos clearly show different items at different locations: 'Photo 1' shows a ramp with concrete cracks and discoloration, while 'Photo 2' displays a cracked driveway edge. These are separate areas (a ramp versus a p |
+| qwen_nothink | 1 | p045_2|severe | worse | same | The slab-on-ground portions of each ramp in both photos display similar worn concrete with spalling, exposure of reinforcement, and cracking; thus, the condition is essentially unchanged between visits. |
+| qwen_nothink | 1 | p046_1|minor | worse | repaired | In Photo 1 a large lath system is clearly visible covering the column and water is running off it; in Photo 2 that lath is gone and its wet surface shows through, indicating removal/repair of the fur-out system. |
+| qwen_nothink | 1 | p047_2|minor | worse | same | The two photos feature the same exterior stairwell: the same narrow passage between identical walls, with consistent debris patterns (leaves/dust) and graffiti on the right wall. The condition described in the old report |
+| qwen_nothink | 1 | p049_1|minor | worse | repaired | 1. Identification: Both photos clearly show two main electrical service enclosures mounted on a concrete wall, with similar pipes running vertically behind them and adjacent to them. The layout of bolts, latches, and war |
+| qwen_nothink | 1 | p049_1|moderate | worse | same | The item is clearly the same: two identical, heavily rusted electrical panels mounted on a concrete wall. Their layout—including placement relative to pipes and bolts—and appearance are consistent across both photos. Pho |
 
 Caveats: AI-edited photos of 25 report photos, one photo each; the minor edits were checked by eye as visible; Luna's price is $0.10 in and $0.50 out per 1M tokens.

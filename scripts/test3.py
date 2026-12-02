@@ -21,7 +21,7 @@ CACHE = ROOT / "runs" / "test3_cache"
 OUT = ROOT / "results" / "test3"
 CATS = ["minor", "moderate", "severe", "repaired"]
 EXPECT = {"minor": "worse", "moderate": "worse", "severe": "worse", "repaired": "repaired"}
-MODELS = {"luna_high": 3, "luna_default": 1, "qwen": 1}  # model -> runs
+MODELS = {"luna_high": 3, "luna_default": 1, "qwen": 1, "qwen_nothink": 1}  # model -> runs; qwen_nothink is an extra check (thinking off), added after the rules
 PRICE = (0.10, 0.50)  # gpt-6-luna, $ per 1M tokens in, out
 CAP = 1.00  # $ of Luna spend at which the harness stops
 
@@ -97,7 +97,8 @@ def setting(model):
     """Environment for one model setting; returns the keys it set so they can be put back."""
     env = {"luna_high": {"REWALK_VLM_REASONING": "high"}, "luna_default": {},
            "qwen": {"REWALK_VLM_BASE_URL": "http://localhost:11434", "REWALK_VLM_MODEL": "qwen3.5:4b", "REWALK_VLM_THINK": "1",
-                    "REWALK_VLM_NUM_CTX": "32768"}}[model]
+                    "REWALK_VLM_NUM_CTX": "32768"},
+           "qwen_nothink": {"REWALK_VLM_BASE_URL": "http://localhost:11434", "REWALK_VLM_MODEL": "qwen3.5:4b", "REWALK_VLM_NUM_CTX": "32768"}}[model]
     return env
 
 
