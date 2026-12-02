@@ -800,6 +800,27 @@ Work in this order:
 - **Cost:** about 125 calls, under $0.10; the harness stops at $1.00.
 - **Results:** `results/test3b/` (`summary.md`, `per_pair.csv`); cache `runs/test3_cache/luna_high_v2/`.
 
+### Test 4 rules: a classic-vision change map to guide the VLM (fixed before running, 2026-12-01)
+
+Why (the user's research pick, "Option 3" in `research_options.md`): off-the-shelf VLMs have no built-in way to compare two images, and the strong change-detection systems add a difference-extraction step before the language model (Delta-LLaVA, arXiv 2604.14044). Test 4 asks whether a classic-vision step (align the photos, then map where they differ) helps Luna catch smaller damage, and what it does to false alarms. These rules are not changed after the results are in.
+
+- **The change map (new `rewalk/change_map.py`, no API):**
+  1. **Align:** LightGlue (DISK) point matches between Photo 1 (the report photo, enlarged to Photo 2's size) and Photo 2. Then a RANSAC homography warps Photo 1 onto Photo 2. If there are fewer than 15 inlier matches, or the homography is degenerate, it falls back to the plain enlarged photo, and this is recorded per pair.
+  2. **Difference:** DINOv2-base patch features (`last_hidden_state`, not pooled) of the warped Photo 1 and of Photo 2, both at 518 px (37 x 37 patches). The score is 1 minus the cosine similarity per patch. Patches outside the warped area are ignored. The map is smoothed (3 x 3) and scaled to 0–1 per pair.
+  3. **Regions:** the top 3 connected areas above the 90th percentile of the map, each at least 2 x 2 patches. Each is a box padded by 15%, ranked by mean score.
+- **Arms (Luna, `gpt-6-luna`, `reasoning_effort: high`, `detail: high`, the Test 3b prompt and schema unchanged except for the one added line named below):**
+  - **A0 (reference):** Test 3b as cached (Photo 1 enlarged, not aligned). Not re-run.
+  - **A1, aligned:** Photo 1 is the warped one. No added line.
+  - **A2, aligned + close-ups:** A1, then for each region k a `Area k, Photo 1:` and an `Area k, Photo 2:` crop (the same box in both, enlarged to 512 px on the long side). Added line, after the report text: "After the two photos come close-ups of the areas an image-comparison tool marked as most changed (Area 1 to Area {k}, Photo 1 then Photo 2). The tool also reacts to light and camera differences, so judge each area yourself, and look outside these areas too."
+  - **A3, aligned + outlines:** A1, with the region boxes drawn as thin red numbered outlines on both photos. Added line: "Red numbered boxes on both photos mark the areas an image-comparison tool found most changed. The tool also reacts to light and camera differences, so judge each area yourself, and look outside the boxes too."
+- **Pairs:** the 100 scored Dallas pairs of Test 3 (minor, moderate, severe, repaired), plus the 25 "same" pairs as a check only (not scored). 1 run per arm.
+- **A finer severity ladder (step 2, after the arms):** for each of the 25 photos, blend the severe edit into the same edit only where they differ: the mask is the change map between same and severe (above the 80th percentile, feathered). Alphas are 0.15, 0.30 and 0.50, giving 75 images whose expected verdict is `worse`; they are free and made in code. Run A0's setup and the best of A1–A3 (most right on the 100; a tie goes to the simpler, A1 < A3 < A2). Report the share answered "worse" per alpha next to minor (the AI's own small edit) and severe (alpha 1).
+- **Vision-only baseline (free):** the change map's top-region mean score as a detector. Report the AUROC for each worse level against "same" (a check on whether the map alone separates them), and the score by category.
+- **Scores:** right per category and over the 100 per arm; the answers on the 25 "same"; the ladder detection rates; tokens, seconds and dollars; the alignment fallback count. 95% ranges come from resampling the 25 photos (2000 draws, seed 0).
+- **Figures** (`results/test4/figures/`): one example strip per category (Photo 1 warped, Photo 2, heatmap overlay, boxes); detection rate against severity per arm (with ranges); the AUROC bar.
+- **Cost:** about 3 arms x 125 calls plus 150 ladder calls, about 525 Luna calls, under about $1; the harness stops at $2. The developer builds and runs only the free parts and a 5-pair smoke test (about $0.02). The full paid run waits for the user's go-ahead with the cost shown.
+- **Results:** `results/test4/`; cache `runs/test4_cache/`.
+
 ### Report page round 2: page-by-page review and an updated PDF (plan, 2026-12-01)
 
 Why: the report page lists cards worst first, so a user can't follow the PDF, can't see where a photo sits on its page, and has no way to get the finished document. The user asked for: walk the report page by page; show which photo is the reference and which is the new one; an Approve button that shows "Approved"; once the report is gone through, a button that makes the same PCA PDF with the new photos in the places of the old ones.
