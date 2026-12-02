@@ -6,6 +6,12 @@ You give it one PCA report (PDF) and a folder of new property photos. It finds w
 
 The plan, the test design and the decisions so far are in `plan.md`.
 
+**Where things stand (2026-12-01):**
+- Matching uses MegaLoc, and keeps its #1 if the score is at least 0.18. It was right on every real test photo.
+- Verdicts come from Luna. The best verdict prompt so far (Test 3b, "describe each photo, then compare") gets 91 of 100 on the Dallas set. It is not in the app yet.
+- Small damage is the hard part. More reasoning barely helps; how the photos are shown and compared does.
+- What worked and what didn't: `plan.md`, "Where we are". All numbers: `results/findings.md`.
+
 ## Setup
 
 Tested on Windows 11. You need [uv](https://docs.astral.sh/uv/) and git. Python 3.12 or 3.13 is used (PyTorch has no wheels for 3.15 yet).
@@ -156,10 +162,9 @@ A new photo whose best score is below the cutoff is "no match". Test 1 set these
 |---|---|---|
 | `first` | clip | 0.7796 (cosine similarity) |
 | `first` | dinov2 | 0.6503 |
-| `first` | megaloc | 0.1889 |
-| `lightglue` | any | 21 matched points that survive RANSAC (set on MegaLoc's top 5) |
+| `first` | megaloc | **0.18** (the app's default; Test 1 set 0.1889, Test 1f 0.2011, the user chose 0.18) |
 
-The `vlm` picker has no cutoff; the VLM answers 0 when nothing fits. The code is in `rewalk/match.py`.
+The app always uses the first choice (MegaLoc's #1). The LightGlue (21 points after RANSAC) and VLM pickers stay in `rewalk/match.py` for the test scripts only.
 
 On the AI-edited test photos the cutoffs are not far from the scores of real photos: the lowest correct MegaLoc score was 0.144 and the highest decoy 0.149. Treat them as a starting point on field photos.
 
@@ -249,3 +254,19 @@ uv run python scripts/test1f.py     # no API call, no Ollama
 - It writes to `results/test1f/`: `summary.md` (all the tables, including the check that the code reproduces Test 1b), `negatives.csv` (the 20 + 40 negatives, with their #1, score and matched or rejected at each cutoff), `scored.csv`, `calibration.csv`, `new_negatives.txt` and `matched_negatives.png` (a contact sheet of the matched negatives, each next to its #1).
 - Test 1b's MegaLoc vectors are reused; the 40 new negatives are embedded once (GPU) into `runs/test1f_cache/` (gitignored). With the cache in place the command embeds nothing and writes identical files.
 - Tests: `tests/test_test1f.py` (own report left out, the new negatives, the cutoff rule, the decision rule). `scripts/test1.py` got a small `negative_pool()` (same 20 negatives as before).
+
+## Test 3 and Test 3b (verdicts on the Dallas set)
+
+Test 3 scores verdicts on 100 Dallas pairs: 25 report photos x minor, moderate, severe and repaired. "same" is not scored. The prompt gives the report's deficiency and recommendation text. Rules and results: `plan.md` ("Test 3 rules", "Test 3b rules") and `results/test3/`, `results/test3b/`.
+
+| Setup | Minor | Moderate | Severe | Repaired | Total |
+|---|---|---|---|---|---|
+| Luna, high reasoning (3 runs) | 12.0 | 19.7 | 24.7 | 23.0 | 79.3 |
+| Luna, default reasoning | 11 | 20 | 24 | 23 | 78 |
+| Qwen 4B, thinking on (local) | 9 | 18 | 22 | 25 | 74 |
+| Qwen 4B, thinking off (local) | 15 | 16 | 22 | 18 | 71 |
+| **Luna, describe-then-compare prompt (Test 3b)** | **18** | **24** | **25** | **24** | **91** |
+
+- Run: `PYTHONUTF8=1 uv run python scripts/test3.py` and `scripts/test3b.py`. The answers are cached in `runs/test3_cache/`, so a re-run makes no calls.
+- `REWALK_VLM_REASONING=high` sends `reasoning_effort`, and `REWALK_VLM_DETAIL=high` sets the image detail (both Azure only; unset sends nothing).
+- Test 4 (a change map from LightGlue alignment and DINOv2 patch differences, to guide Luna) is in `scripts/test4.py`, `rewalk/change_map.py` and `results/test4/`.

@@ -650,22 +650,38 @@ Round 1 of the website ("make it a review tool", features 1 to 6 of the web plan
 - The home page counts reviews with a read of `review.json` for each finished run on every poll (one per second); fine for tens of runs.
 - Round 2 (before/after slider, re-run and compare runs, shot list, run management) waits for the user's OK.
 
-### Next steps
+### Where we are (2026-12-01)
 
-What is left from the plan:
+The full numbers are in `results/findings.md`; each test has its own "rules" and "done" section below.
 
-0. **The default cutoff and picker.** Test 1b is **done** (see "Test 1b: done"): under its rule Luna wins (94.4% on scored mild+hard) and the first choice with MegaLoc fails by 0.2 points (89.8%), because the cutoff set with the distractors was 0.2801. **Test 1f** (see "Test 1f: done") traced that to negatives that found their own report: with the own report left out the cutoff is **0.2011** and the first choice gets 104/108 (96.3%; Luna 102/108). By the Test 1f rule 0.2011 beats the app's 0.1889 (197 against 195 of 202, on the 162 scored photos plus 40 new negatives), so `CUTOFF["first"]["megaloc"]` changes to 0.2011 in a separate commit (**done**, 336d02b). **The user then set it to 0.18 (2026-12-01).** On Test 1f's numbers 0.18 scores the same as 0.1889: 105/108 mild+hard on both galleries; on the distractor gallery 1 of 6 decoys and 3 of 40 new negatives are matched (0.2011: 104/108, 0 and 1); on Meridian alone none. The margin is 2 of 202, so it is a small win. Whether the first choice or Luna is the default picker is still the user's decision. Trade-off: Luna as the picker costs about $0.00027 per photo ($0.043 for the 162 photos) and about 3.5 s per photo, needs the network and sends photos out; the first choice is free, 0.02 s per photo and local, and at 0.2011 it loses 4 of 108 real photos to the cutoff (it never picks a wrong photo: every miss is "no match" on a correct top 1), which a person sees as "no new photo" and can fix with the top 5 in the review page. The app's review round (review and sign-off, the top 5 with re-pick, the item text on cards, needs-review flags, CSV export, run cost) is **done** (Round 1, see "Review round"); Round 2 waits for the user's OK.
-1. **Other models,** with the same Test 2 rules: Claude Sonnet 5.5 and Qwen (both on the same Azure resource as the image model). The deployment names are needed from the user, and the "sol" models need other credentials. Point `AZURE_OPENAI_CHAT_*` at the new deployment, give it its own cache folder (`scripts/test2.py` caches under `runs/test2/luna/`) and update the price constants.
-2. **Decide the 100 px reader rule** (see "Reader check and UI"): 150 px to 100 px with an aspect ratio of at most 3 adds 37 real photos and 4 non-photos on the 11 PDFs. The report reader itself was checked by hand on all 11 PDFs (done).
-3. **Update the proposal** (scope, data, the known-changes row and the matching row; see "Proposal changes" above) and get the professor's OK.
-4. **Local VLMs: not good enough so far** (Test 1b, 1c, 1d, 1e; see "Test 1e: done"). Qwen3.5 4B and Gemma 4 12B do not pick or judge well enough, with or without thinking. The user's open choices:
-   - (a) **Qwen T picker on all 162 photos** (the rest of step 2 of Test 1e: 144 calls, about 3.3 h, local and free). Not run because it is over the 3 h limit; its step 1 score (8 of 10) is what "always A" gets too, so it is not expected to change the picture.
-   - (b) **A full Test 2 verdict run** with thinking: Qwen T (about 12 h) or Gemma TE (about 3.2 h). Gemma does not reliably see both photos even with one image per message (see the Test 1e finding), so a Gemma run is only worth it once that is fixed; that also changes the Test 2 rules, so it is the user's decision.
-   - (c) **Luna with letters as a paid check** (the same 162 photos, about 162 calls, about $0.04). Needs the user's go-ahead first, with the cost shown.
-   - **Proposed follow-up, not done: a clearer VLM prompt.** Test 1b's prompt calls the new photo "Image 1" and the candidates "images 2 to 6, numbered 1 to 5"; Qwen3.5 4B answered the image number (0 of 108 under the rule, 72 of 108 if read as answer minus 1). Test a prompt that says "answer with the candidate number from 1 to 5, not the image number" (and perhaps labels each candidate in the text, "Candidate 1:") on **both Luna and Qwen**, with its own pre-registered rules (same photos, same pass rule, a call cap and a cost estimate before any paid call, prompt text fixed first). It would show whether a local VLM can replace Luna, and whether Luna's 6 misses depend on the numbering.
-   - **Proposed follow-up, not done: negatives.** If the cutoff matters, pick the 20 negatives so that none has a same-building photo in the gallery (or take them from PDFs that are not in the distractors), with its own rule written first. Test 1b's rule is not changed. **Done as Test 1f** (own report left out, plus 40 new negatives; see "Test 1f: done").
-5. **Fill the `[CHECK]` notes in `LLVM-Writeup.docx`** (the numbers and claims it marks for checking). The .docx is edited by hand, not from code.
-6. **Final write-up,** due Fri Dec 4. It must say that the test photos are AI-edited copies, and that the wrong-photo number is 34.6% by the rule, with the secondary reading above. Also consider whether the verdict prompt should say which item the photo is about when one picture is filed under two items.
+**What the app does now (the defaults):**
+- **Matching:** MegaLoc, keep its #1 if its score is at or above **0.18** (the user's choice). The LightGlue and VLM pickers were removed from the app and CLI (kept in `rewalk/match.py` for the test scripts). The CLIP / DINOv2 / MegaLoc choice stays, for research.
+- **Verdicts:** Luna (`gpt-6-luna`) with the **original** verdict prompt (`rewalk/verdict.py`). The better prompt from Test 3b is **not in the app yet** (open item 1).
+- **Review:** page-by-page review (Approve, Keep old photo, Not this one) and "Make updated PDF" (new photos in place, a "Photo updated" line, an "Updated photos" last page).
+
+**What worked:**
+- **MegaLoc for matching.** Its #1 was right for 104 of 104 real Meridian photos and all 125 Dallas photos. The only open question is "match or no match", and the cutoff settles that: 105 of 108 at 0.18 (Test 1f).
+- **Test photos built from the report's own deficiency text** (Dallas). Every old photo shows a named defect, so "repaired" is fair. 112 of 125 edits were right first time.
+- **The describe-then-compare verdict prompt (Test 3b).** Describe Photo 1, describe Photo 2, list the differences, then decide. It also says the report text describes Photo 1 only, enlarges the old photo and sends `detail: high`. Luna went from **79 to 91 of 100**: minor 48% to 72%, moderate 79% to 96%.
+- **Small local model, good input:** Qwen 4B (free, on this PC) got 74 of 100 on Dallas against Luna's 79, with the same prompt.
+
+**What did not work (don't repeat):**
+- **Local VLMs as the picker** (Tests 1b–1e): Qwen answered the image number; Gemma answered "A" about half the time and loses images on Ollama 0.40.18; thinking did not help (Gemma 59/108).
+- **LightGlue as the picker** (71/108): too few points on 300 px report photos, and repeating textures (brick, pavers).
+- **More reasoning:** Luna high against default reasoning is +1.3 points; Qwen thinking on against off is +3, and it mostly moves errors (minor 15 → 9, repaired 18 → 25). The bottleneck is perception, not reasoning (`research_reasoning.md`).
+- **"Same" as a scored answer:** an AI "same" edit is a re-draw that can change details, so it is not scored any more (a check only).
+- **The hard level and code-added blur in verdict tests:** not realistic, so left out.
+- **"One more small X" for minor edits** on photos that already show damage: lost among the old damage (13 of 25 too subtle). The generic size-based wording works.
+- **The change map alone for minor damage** (Test 4, free part): AUROC 0.53 for minor against "same", which is chance. The AI redraw makes as many feature differences as a small defect. Scaling each map to 0–1 hid the signal, so the rules were amended to use raw scores.
+
+**Running now:** Test 4 (paid, about $0.40): Luna with aligned photos (A1), with close-ups only where the raw change beats a threshold (A2), and with a 2 x 2 zoom grid (A4), against A0 (91). Then the finer damage ladder (15/30/50%).
+
+**Open items:**
+1. **Put the Test 3b prompt into the app** (`rewalk/verdict.py`), with the report context the reader can find (Dallas-style deficiency text; Meridian has only the item table). Re-check on Meridian.
+2. **Research for the course** (`research_options.md`, untracked): the user picked Option 3, the change map (Test 4). The others are not started: Option 1 (does the model really use Photo 1? blind / swap / conflicting text), Option 2 (a just-noticeable-difference curve against humans), Option 4 (how much can be auto-approved), Option 5 (more models; Sol needs credentials).
+3. **Figures and slides** for a 10-minute talk.
+4. **Write-up:** fill the `[CHECK]` notes in `LLVM-Writeup.docx` by hand; the final write-up is due Fri Dec 4. It must say the test photos are AI-edited copies.
+5. Smaller, still open: the 100 px reader rule ("Reader check and UI"); the caption reader takes a table header under photos on some Meridian pages (e.g. p. 29); the proposal update.
 
 ### Lessons for making AI-edited test photos (2026-12-01)
 
