@@ -1,0 +1,13 @@
+level,score,auroc,lo95,hi95
+minor,top_raw,0.5312,0.4336,0.6176
+minor,max_raw,0.6176,0.5040,0.7328
+minor,top_scaled,0.4368,0.2816,0.5808
+moderate,top_raw,0.7920,0.6880,0.8976
+moderate,max_raw,0.7920,0.6736,0.9040
+moderate,top_scaled,0.6944,0.5520,0.8224
+severe,top_raw,0.9408,0.8624,0.9920
+severe,max_raw,0.8896,0.7632,0.9792
+severe,top_scaled,0.9360,0.8464,0.9936
+repaired,top_raw,0.8912,0.7888,0.9712
+repaired,max_raw,0.8464,0.7152,0.9520
+repaired,top_scaled,0.8736,0.7744,0.9552

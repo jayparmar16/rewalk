@@ -4,7 +4,7 @@ align       LightGlue (DISK) matches + a RANSAC homography warp the old photo on
 raw_map     DINOv2-base patch features of both photos at 518 px (37 x 37 patches); 1 - cosine per patch; patches outside
             the warped area ignored (NaN); 3 x 3 smoothing.
 change_map  raw_map scaled to 0..1 per pair.
-regions     the top connected areas above the 90th percentile, as padded boxes in new-image pixels.
+regions     the top connected areas of a map above a threshold, as padded boxes in new-image pixels.
 overlay / outline   the heat map or the boxes drawn on an image.
 Models load once per process, on the GPU if there is one.
 """
@@ -23,7 +23,7 @@ RANSAC_PX = 4.0         # homography inlier distance, in pixels of the new photo
 MIN_COVER = 0.6         # the warped old photo must cover at least this share of the new photo's frame, else the homography is "degenerate" (a few matches can fit a wild warp)
 VALID_FRAC = 0.9        # a patch counts only if at least this much of it lies inside the warped area
 FLAT = 1e-3             # a raw map whose range is below this is flat (identical photos): it scales to all zeros, not to noise
-PERCENTILE, PAD, MIN_BLOCK = 90, 0.15, 2
+PAD = 0.15
 MEAN, STD = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)
 
 
@@ -126,13 +126,11 @@ def change_map(warped_old, new, valid_mask=None):
     return scale(raw_map(warped_old, new, valid_mask))
 
 
-def regions(m, size, k=3):
-    """The top k connected areas of patches above the 90th percentile that contain a 2 x 2 block of patches, ranked by mean score.
+def regions(m, size, threshold, k=3):
+    """The top k connected areas of patches with m > threshold that contain a 2 x 2 block of patches, ranked by mean score.
     size = (width, height) of the new photo. Each is {box: (x0, y0, x1, y1) in its pixels, padded 15% and kept inside it, score: mean of m, cells: bool patch mask}.
-    Fewer than k when fewer areas qualify; none for an all-NaN or flat map."""
-    if np.isnan(m).all():
-        return []
-    hot = (np.nan_to_num(m, nan=-1) > np.nanpercentile(m, PERCENTILE)).astype(np.uint8)
+    Fewer than k when fewer areas qualify, none when nothing is above the threshold (or for an all-NaN map). NaN patches are never hot."""
+    hot = (np.nan_to_num(m, nan=-np.inf) > threshold).astype(np.uint8)
     _, lab = cv2.connectedComponents(hot, connectivity=8)
     blocks = hot[1:, 1:] & hot[:-1, 1:] & hot[1:, :-1] & hot[:-1, :-1]  # blocks[i, j]: patches (i..i+1, j..j+1) are all hot
     found = [lab == c for c in sorted(set(lab[:-1, :-1][blocks.astype(bool)]))]

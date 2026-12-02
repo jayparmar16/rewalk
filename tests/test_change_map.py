@@ -39,7 +39,7 @@ def test_pasted_square_is_the_top_region():
     new.paste(texture(2, (110, 110)), (150, 120))
     warped, info = cm.align(old, new)
     assert info["used_homography"] and info["inliers"] == 100
-    top = cm.regions(cm.change_map(warped, new, info["valid"]), new.size)[0]
+    top = cm.regions(cm.raw_map(warped, new, info["valid"]), new.size, 0.3)[0]
     x0, y0, x1, y1 = top["box"]
     assert 150 <= (x0 + x1) / 2 <= 260 and 120 <= (y0 + y1) / 2 <= 230  # its centre is inside the square
     assert top["score"] > 0.5
@@ -48,8 +48,9 @@ def test_pasted_square_is_the_top_region():
 def test_identical_images_give_no_strong_region():
     im = texture(3)
     warped, info = cm.align(im, im)
-    m = cm.change_map(warped, im, info["valid"])
-    assert np.all(m == 0) and cm.regions(m, im.size) == []
+    raw = cm.raw_map(warped, im, info["valid"])
+    assert np.nanmax(raw) < 1e-3 and cm.regions(raw, im.size, 0.3) == []
+    assert np.all(cm.scale(raw) == 0)  # a flat map scales to zeros, not to noise
 
 
 def test_few_matches_fall_back_to_the_enlarged_old_photo(monkeypatch):
@@ -94,7 +95,7 @@ def test_boxes_stay_inside_the_image_and_are_ranked():
     m[18:21, 18:21] = 0.6
     m[30, 2:20] = 0.9         # a thin line: no 2 x 2 block, never a region
     m[10:12, 28:30] = 0.5     # a 2 x 2 block (the smallest allowed)
-    boxes = cm.regions(m, (300, 200))
+    boxes = cm.regions(m, (300, 200), 0.0)
     assert [round(r["score"], 1) for r in boxes] == [1.0, 0.8, 0.6]  # ranked by mean score, top 3
     for r in boxes:
         x0, y0, x1, y1 = r["box"]
@@ -102,7 +103,8 @@ def test_boxes_stay_inside_the_image_and_are_ranked():
     assert boxes[0]["box"][:2] == (0, 0)
     x0, y0, x1, y1 = boxes[2]["box"]  # the middle block: 3 patches of 8.1 x 5.4 px, padded 15% each side
     assert x0 == round(18 * 300 / 37 - 0.15 * 3 * 300 / 37) and y1 == round(21 * 200 / 37 + 0.15 * 3 * 200 / 37)
-    assert len(cm.regions(m, (300, 200), k=5)) == 4  # the 2 x 2 block counts; the line does not
+    assert len(cm.regions(m, (300, 200), 0.0, k=5)) == 4
+    assert [round(r["score"], 1) for r in cm.regions(m, (300, 200), 0.7)] == [1.0, 0.8]  # a higher threshold keeps only the hotter areas  # the 2 x 2 block counts; the line does not
 
 
 def test_overlay_and_outline_keep_the_size():
