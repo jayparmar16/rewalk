@@ -1,10 +1,11 @@
 """Test 5: selective prediction — how much of a PCA report can be automated safely?
 
-Rules: plan.md, "Test 5 rules: selective prediction — how much can be automated safely? (fixed before running, 2026-12-01)".
+Rules: plan.md, "Test 5 rules: selective prediction — how much can be automated safely?".
+Strictly uses the 100 Dallas pairs (25 report photos x minor, moderate, severe, repaired).
 Run from the repo root:
   PYTHONUTF8=1 uv run python scripts/test5.py                 # free: score whatever is cached + Meridian Test 2 cross-check
-  PYTHONUTF8=1 uv run python scripts/test5.py --go            # PAID (Luna): runs 2..5 on all 125 Dallas pairs (reuses Test 3b run 1; cap $0.60)
-  PYTHONUTF8=1 uv run python scripts/test5.py --qwen          # FREE (local Ollama qwen3.5:4b, thinking off): runs 1..5 on all 125 Dallas pairs
+  PYTHONUTF8=1 uv run python scripts/test5.py --go            # PAID (Luna): runs 2..5 on the 100 Dallas pairs (reuses Test 3b run 1; cap $0.60)
+  PYTHONUTF8=1 uv run python scripts/test5.py --qwen          # FREE (local Ollama qwen3.5:4b, thinking off): runs 1..5 on the 100 Dallas pairs
   PYTHONUTF8=1 uv run python scripts/test5.py --go --qwen     # both
 
 Caches: runs/test5_cache/<model>/run_<n>.json (Luna run 1 is read-only from runs/test3_cache/luna_high_v2/run_1.json).
@@ -43,12 +44,17 @@ FIG = OUT / "figures"
 K = 5
 CAP = 0.60  # $ cap on new Luna spend in runs/test5_cache/luna/
 WORKERS = 8
-ALL_CATS = ["same"] + test3.CATS
+CATS = list(test3.CATS)  # ["minor", "moderate", "severe", "repaired"]
 VALID = set(verdict.VERDICT)
 DRAWS = np.random.default_rng(0).integers(0, 25, (2000, 25))  # 2000 scene resamplings of the 25 Dallas photos, seed 0
 
 INK, MUTED, SURFACE = "#0b0b0b", "#52514e", "#fcfcfb"
 C_LUNA, C_QWEN, C_ORACLE, C_BAD, C_GOOD = "#2a78d6", "#eb6834", "#52514e", "#b3261e", "#0d7a3e"
+
+
+def dallas_pairs():
+    """The 100 scored Dallas pairs (minor, moderate, severe, repaired) with Test 3b's prompt."""
+    return [p for p in test3b.all_pairs() if p["category"] in CATS]
 
 
 # --- pure scoring & selective-prediction functions (tested in tests/test_test5.py) ---
@@ -178,14 +184,16 @@ def scene_bootstrap(rows, stat_fn, draws=DRAWS):
 
 # --- API & local runners with strict caching and spend cap ---
 
-def cached_new_luna_spend(cache=CACHE):
+def cached_new_luna_spend(cache=CACHE, keys=None):
     total = 0.0
     for p in sorted((cache / "luna").glob("run_*.json")) if (cache / "luna").exists() else []:
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
-        total += sum(test3.dollars(r.get("usage") or {}) for r in d.values())
+        for k, r in d.items():
+            if keys is None or k in keys:
+                total += test3.dollars(r.get("usage") or {})
     return total
 
 
@@ -288,7 +296,7 @@ def run_qwen(todo, runs_to_do=(1, 2, 3, 4, 5), cache=CACHE, ask_fn=ask_qwen):
 
 
 def load_runs(model, todo, cache=CACHE, luna_run1=LUNA_RUN1):
-    """Load all complete cached runs for `model` (list of dicts)."""
+    """Load all complete cached runs for `model` (list of (run_no, dict))."""
     out = []
     for n in range(1, K + 1):
         path = luna_run1 if (model == "luna" and n == 1) else (cache / model / f"run_{n}.json")
@@ -296,7 +304,7 @@ def load_runs(model, todo, cache=CACHE, luna_run1=LUNA_RUN1):
             continue
         d = json.loads(path.read_text(encoding="utf-8"))
         if all(p["key"] in d for p in todo):
-            out.append((n, d))
+            out.append((n, {p["key"]: d[p["key"]] for p in todo}))
     return out
 
 
@@ -336,55 +344,47 @@ def load_meridian_rows(csv_path=MERIDIAN_CSV):
 # --- plotting ---
 
 def plot_risk_coverage(model_data, path):
-    """Two-panel Risk-Coverage figure: left = all 125 Dallas pairs, right = 100 scored Dallas pairs."""
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), sharey=True)
+    """Risk-Coverage figure on the 100 Dallas pairs (minor, moderate, severe, repaired)."""
+    fig, ax = plt.subplots(figsize=(7.6, 4.6))
     fig.patch.set_facecolor(SURFACE)
-    splits = [("All 125 Dallas pairs (incl. 25 same redraws)", lambda rows: rows),
-              ("100 scored Dallas pairs (minor / mod / sev / rep)", lambda rows: [r for r in rows if r["category"] != "same"])]
+    ax.set_facecolor(SURFACE)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax.spines[spine].set_color("#c8c8c2")
+    ax.grid(True, color="#e6e6e0", lw=0.8)
+    ax.axhline(0.05, color=C_BAD, lw=1.1, ls="--", label="5% risk target (95% precision)")
+
     colors = {"luna": C_LUNA, "qwen": C_QWEN}
     names = {"luna": "Luna (gpt-6-luna, high)", "qwen": "Qwen3.5 4B (local, no-think)"}
 
-    for ax, (title, filt) in zip(axes, splits):
-        ax.set_facecolor(SURFACE)
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-        for spine in ("left", "bottom"):
-            ax.spines[spine].set_color("#c8c8c2")
-        ax.grid(True, color="#e6e6e0", lw=0.8)
-        ax.axhline(0.05, color=C_BAD, lw=1.1, ls="--", label="5% risk target (95% prec.)")
+    for m, rows in model_data.items():
+        k = rows[0]["k"]
+        rc = risk_coverage_curve(rows)
+        xs = [p[0] * 100 for p in rc["points"]]
+        ys = [p[1] for p in rc["points"]]
+        ax.plot(xs, ys, color=colors[m], lw=2.2, label=f"{names[m]} vote agree (AURC {rc['aurc']:.3f})")
+        for st in rc["steps"]:
+            ax.scatter([st["coverage"] * 100], [st["risk"]], color=colors[m], s=36, zorder=4)
+        op = operating_point(rows, lambda r, k=k: r["flag_same_pass"] and r["top_count"] == k)
+        if op["n"] > 0:
+            ax.scatter([op["coverage"] * 100], [op["risk"]], color=colors[m], marker="*", s=190,
+                       edgecolor=INK, linewidth=0.8, zorder=5,
+                       label=f"{m.title()} non-same & {k}/{k} ({op['coverage']*100:.0f}% cov, {op['risk']*100:.1f}% risk)")
+        if m == "luna":
+            n = len(rows)
+            n_r = sum(r["right"] for r in rows)
+            ox = [i / n * 100 for i in range(1, n + 1)]
+            oy = [0.0 if i <= n_r else (i - n_r) / i for i in range(1, n + 1)]
+            ax.plot(ox, oy, color=C_ORACLE, lw=1.1, ls=":", label=f"Oracle (Luna, AURC {rc['oracle_aurc']:.3f})")
 
-        for m, rows in model_data.items():
-            sub = filt(rows)
-            k = sub[0]["k"]
-            rc = risk_coverage_curve(sub)
-            xs = [p[0] * 100 for p in rc["points"]]
-            ys = [p[1] for p in rc["points"]]
-            ax.plot(xs, ys, color=colors[m], lw=2.0, label=f"{names[m]} vote agree (AURC {rc['aurc']:.3f})")
-            # Plot discrete threshold markers for agree
-            for st in rc["steps"]:
-                ax.scatter([st["coverage"] * 100], [st["risk"]], color=colors[m], s=32, zorder=4)
-            # Plot combined agree + flag_same operating point at k/k (unanimous non-same)
-            op = operating_point(sub, lambda r, k=k: r["flag_same_pass"] and r["top_count"] == k)
-            if op["n"] > 0:
-                ax.scatter([op["coverage"] * 100], [op["risk"]], color=colors[m], marker="*", s=170,
-                           edgecolor=INK, linewidth=0.8, zorder=5,
-                           label=f"{m.title()} non-same & {k}/{k} ({op['coverage']*100:.0f}% cov, {op['risk']*100:.1f}% risk)")
-            if m == "luna":
-                # Oracle curve for Luna
-                n = len(sub)
-                n_r = sum(r["right"] for r in sub)
-                ox = [i / n * 100 for i in range(1, n + 1)]
-                oy = [0.0 if i <= n_r else (i - n_r) / i for i in range(1, n + 1)]
-                ax.plot(ox, oy, color=C_ORACLE, lw=1.1, ls=":", label=f"Oracle (Luna, AURC {rc['oracle_aurc']:.3f})")
-
-        ax.set_title(title, fontsize=10.5, loc="left", color=INK)
-        ax.set_xlabel("Coverage (% of report auto-approved)", fontsize=9.5, color=MUTED)
-        ax.set_xlim(0, 103)
-        ax.set_ylim(-0.01, 0.35)
-        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y*100:.0f}%"))
-        ax.legend(fontsize=7.5, frameon=False, loc="upper left")
-
-    axes[0].set_ylabel("Risk (error rate among auto-approved)", fontsize=9.5, color=MUTED)
+    ax.set_title("Selective prediction on 100 Dallas pairs (minor / moderate / severe / repaired)", fontsize=10.5, loc="left", color=INK)
+    ax.set_xlabel("Coverage (% of report auto-approved)", fontsize=9.5, color=MUTED)
+    ax.set_ylabel("Risk (error rate among auto-approved)", fontsize=9.5, color=MUTED)
+    ax.set_xlim(0, 103)
+    ax.set_ylim(-0.008, 0.16)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y*100:.0f}%"))
+    ax.legend(fontsize=8.2, frameon=False, loc="upper left")
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=180, bbox_inches="tight", facecolor=SURFACE)
@@ -392,13 +392,13 @@ def plot_risk_coverage(model_data, path):
 
 
 def plot_agreement_breakdown(model_data, path):
-    """Stacked bar chart of unanimous (k/k) right vs wrong, plus split (<k/k) right vs wrong, by category."""
+    """Stacked bar chart of unanimous (k/k) right vs wrong and split (<k/k) right vs wrong across the 4 categories."""
     models = list(model_data)
-    fig, axes = plt.subplots(1, len(models), figsize=(5.8 * len(models), 4.2), sharey=True)
+    fig, axes = plt.subplots(1, len(models), figsize=(5.4 * len(models), 4.2), sharey=True)
     if len(models) == 1:
         axes = [axes]
     fig.patch.set_facecolor(SURFACE)
-    titles = {"luna": "Luna (k=5, Dallas)", "qwen": "Qwen3.5 4B (k=5, Dallas)"}
+    titles = {"luna": "Luna (k=5, Dallas 100)", "qwen": "Qwen3.5 4B (k=5, Dallas 100)"}
 
     for ax, m in zip(axes, models):
         rows = model_data[m]
@@ -410,20 +410,20 @@ def plot_agreement_breakdown(model_data, path):
             ax.spines[spine].set_color("#c8c8c2")
         ax.grid(True, axis="y", color="#e6e6e0", lw=0.8)
 
-        x = np.arange(len(ALL_CATS))
+        x = np.arange(len(CATS))
         buckets = {
-            f"Unanimous ({k}/{k}) right": [sum(r["category"] == c and (not r["tied"]) and r["top_count"] == k and r["right"] for r in rows) for c in ALL_CATS],
-            f"Split (<{k}/{k}) right": [sum(r["category"] == c and (r["tied"] or r["top_count"] < k) and r["right"] for r in rows) for c in ALL_CATS],
-            f"Split (<{k}/{k}) wrong": [sum(r["category"] == c and (r["tied"] or r["top_count"] < k) and (not r["right"]) for r in rows) for c in ALL_CATS],
-            f"Unanimous ({k}/{k}) WRONG": [sum(r["category"] == c and (not r["tied"]) and r["top_count"] == k and (not r["right"]) for r in rows) for c in ALL_CATS],
+            f"Unanimous ({k}/{k}) right": [sum(r["category"] == c and (not r["tied"]) and r["top_count"] == k and r["right"] for r in rows) for c in CATS],
+            f"Split (<{k}/{k}) right": [sum(r["category"] == c and (r["tied"] or r["top_count"] < k) and r["right"] for r in rows) for c in CATS],
+            f"Split (<{k}/{k}) wrong": [sum(r["category"] == c and (r["tied"] or r["top_count"] < k) and (not r["right"]) for r in rows) for c in CATS],
+            f"Unanimous ({k}/{k}) WRONG": [sum(r["category"] == c and (not r["tied"]) and r["top_count"] == k and (not r["right"]) for r in rows) for c in CATS],
         }
         cols = [C_GOOD, "#7cc69c", "#f4a261", C_BAD]
-        bot = np.zeros(len(ALL_CATS))
+        bot = np.zeros(len(CATS))
         for (lbl, vals), col in zip(buckets.items(), cols):
             v = np.array(vals)
-            ax.bar(x, v, 0.58, bottom=bot, color=col, label=lbl)
+            ax.bar(x, v, 0.56, bottom=bot, color=col, label=lbl)
             bot += v
-        ax.set_xticks(x, ALL_CATS)
+        ax.set_xticks(x, CATS)
         ax.set_ylim(0, 26.5)
         ax.set_title(titles.get(m, m), fontsize=10.5, loc="left", color=INK)
 
@@ -451,94 +451,88 @@ def fmt_ci(v, ci):
 def write_outputs(todo, runs_by_model, meridian_rows, out=OUT, fig=FIG):
     out.mkdir(parents=True, exist_ok=True)
     model_rows = {m: build_rows(todo, rs) for m, rs in runs_by_model.items() if rs}
+    todo_keys = {p["key"] for p in todo}
 
     lines = [
         "# Test 5: selective prediction — how much can be automated safely?",
         "",
-        'Rules: plan.md, "Test 5 rules: selective prediction — how much can be automated safely? (fixed before running, 2026-12-01)". '
-        "Uses Test 3b's exact describe-then-compare prompt, schema, and Lanczos-enlarged Photo 1 on the 125 Dallas pairs "
-        "(100 scored: minor, moderate, severe, repaired; plus 25 `same` AI redraws). "
+        'Rules: plan.md, "Test 5 rules: selective prediction — how much can be automated safely?". '
+        "Uses Test 3b's exact describe-then-compare prompt, schema, and Lanczos-enlarged Photo 1 on the 100 Dallas pairs "
+        "(25 report photos x minor, moderate, severe, repaired). "
         "95% intervals resample the 25 Dallas photos (2000 draws, seed 0).",
         "",
     ]
 
-    # 1. Single-run vs majority-vote accuracy
     if model_rows:
-        lines += ["## 1. Single-run vs majority-vote accuracy (Dallas)", "",
-                  "| model | runs | minor /25 | moderate /25 | severe /25 | repaired /25 | **scored /100** | same /25 (check) | all /125 |",
-                  "|---|---|---|---|---|---|---|---|---|"]
+        # 1. Single-run vs majority-vote accuracy
+        lines += ["## 1. Single-run vs majority-vote accuracy (100 Dallas pairs)", "",
+                  "| model | runs | minor /25 | moderate /25 | severe /25 | repaired /25 | **total /100** |",
+                  "|---|---|---|---|---|---|---|"]
         for m, rs in runs_by_model.items():
             if not rs:
                 continue
-            per_run_100 = []
+            per_run = []
             for n, d in rs:
-                cs = [sum(d[p["key"]]["verdict"] == p["expected"] for p in todo if p["category"] == c) for c in test3.CATS]
-                sm = sum(d[p["key"]]["verdict"] == "same" for p in todo if p["category"] == "same")
+                cs = [sum(d[p["key"]]["verdict"] == p["expected"] for p in todo if p["category"] == c) for c in CATS]
                 s100 = sum(cs)
-                per_run_100.append((cs, sm, s100))
-                lines.append(f"| {m} | run {n} | {cs[0]} | {cs[1]} | {cs[2]} | {cs[3]} | {s100} | {sm} | {s100 + sm} |")
-            m_cs = [sum(x[0][i] for x in per_run_100) / len(per_run_100) for i in range(4)]
-            m_sm = sum(x[1] for x in per_run_100) / len(per_run_100)
-            m_100 = sum(x[2] for x in per_run_100) / len(per_run_100)
-            lines.append(f"| {m} | mean ({len(rs)} runs) | {m_cs[0]:.1f} | {m_cs[1]:.1f} | {m_cs[2]:.1f} | {m_cs[3]:.1f} | **{m_100:.1f}** | {m_sm:.1f} | {m_100 + m_sm:.1f} |")
+                per_run.append((cs, s100))
+                lines.append(f"| {m} | run {n} | {cs[0]} | {cs[1]} | {cs[2]} | {cs[3]} | {s100} |")
+            m_cs = [sum(x[0][i] for x in per_run) / len(per_run) for i in range(4)]
+            m_100 = sum(x[1] for x in per_run) / len(per_run)
+            lines.append(f"| {m} | mean ({len(rs)} runs) | {m_cs[0]:.1f} | {m_cs[1]:.1f} | {m_cs[2]:.1f} | {m_cs[3]:.1f} | **{m_100:.1f}** |")
             rows = model_rows[m]
-            maj_cs = [sum(r["right"] for r in rows if r["category"] == c) for c in test3.CATS]
-            maj_sm = sum(r["right"] for r in rows if r["category"] == "same")
+            maj_cs = [sum(r["right"] for r in rows if r["category"] == c) for c in CATS]
             maj_100 = sum(maj_cs)
-            lines.append(f"| **{m}** | **majority ({len(rs)} runs)** | **{maj_cs[0]}** | **{maj_cs[1]}** | **{maj_cs[2]}** | **{maj_cs[3]}** | **{maj_100}** | **{maj_sm}** | **{maj_100 + maj_sm}** |")
+            lines.append(f"| **{m}** | **majority ({len(rs)} runs)** | **{maj_cs[0]}** | **{maj_cs[1]}** | **{maj_cs[2]}** | **{maj_cs[3]}** | **{maj_100}** |")
 
         # 2. Unanimous agreement & overconfidence
-        lines += ["", "## 2. Unanimous agreement & overconfidence (all 125 pairs / 100 scored pairs)", "",
-                  "| model | split | k | unanimous (k/k) | unanimous error rate (overconfidence) | split (<k/k) error rate | AURC | Oracle AURC | base error |",
-                  "|---|---|---|---|---|---|---|---|---|"]
+        lines += ["", "## 2. Unanimous agreement & overconfidence (100 Dallas pairs)", "",
+                  "| model | k | unanimous (k/k) | unanimous error rate (overconfidence) | split (<k/k) error rate | AURC (95% CI) | Oracle AURC | base error |",
+                  "|---|---|---|---|---|---|---|---|"]
         for m, rows in model_rows.items():
             k = rows[0]["k"]
-            for sname, sub in [("all 125", rows), ("scored 100", [r for r in rows if r["category"] != "same"])]:
-                unam = [r for r in sub if (not r["tied"]) and r["top_count"] == k]
-                splt = [r for r in sub if r["tied"] or r["top_count"] < k]
-                u_err = (sum(not r["right"] for r in unam) / len(unam)) if unam else float("nan")
-                s_err = (sum(not r["right"] for r in splt) / len(splt)) if splt else float("nan")
-                rc = risk_coverage_curve(sub)
-                aurc_ci = scene_bootstrap(sub, lambda s: risk_coverage_curve(s)["aurc"])
-                lines.append(f"| {m} | {sname} | {k} | {len(unam)}/{len(sub)} ({len(unam)/len(sub)*100:.1f}%) | "
-                             f"{sum(not r['right'] for r in unam)}/{len(unam)} ({fmt_pct(u_err)}) | "
-                             f"{sum(not r['right'] for r in splt)}/{len(splt)} ({fmt_pct(s_err)}) | "
-                             f"{rc['aurc']:.3f} ({aurc_ci[0]:.3f}-{aurc_ci[1]:.3f}) | {rc['oracle_aurc']:.3f} | {rc['base_risk']*100:.1f}% |")
+            unam = [r for r in rows if (not r["tied"]) and r["top_count"] == k]
+            splt = [r for r in rows if r["tied"] or r["top_count"] < k]
+            u_err = (sum(not r["right"] for r in unam) / len(unam)) if unam else float("nan")
+            s_err = (sum(not r["right"] for r in splt) / len(splt)) if splt else float("nan")
+            rc = risk_coverage_curve(rows)
+            aurc_ci = scene_bootstrap(rows, lambda s: risk_coverage_curve(s)["aurc"])
+            lines.append(f"| {m} | {k} | {len(unam)}/100 ({len(unam):.1f}%) | "
+                         f"{sum(not r['right'] for r in unam)}/{len(unam)} ({fmt_pct(u_err)}) | "
+                         f"{sum(not r['right'] for r in splt)}/{len(splt)} ({fmt_pct(s_err)}) | "
+                         f"{rc['aurc']:.3f} ({aurc_ci[0]:.3f}-{aurc_ci[1]:.3f}) | {rc['oracle_aurc']:.3f} | {rc['base_risk']*100:.1f}% |")
 
-        # 3. Selective-prediction operating points (both splits)
+        # 3. Selective-prediction operating points
         rc_csv_rows = []
-        for sname, filt in [("All 125 Dallas pairs (includes 25 same redraws)", lambda rs: rs),
-                            ("100 scored Dallas pairs", lambda rs: [r for r in rs if r["category"] != "same"])]:
-            lines += ["", f"## 3. Selective prediction — {sname}", "",
-                      "| model | policy | rule | auto-approved | coverage (95% CI) | risk / error (95% CI) | precision |",
-                      "|---|---|---|---|---|---|---|"]
-            for m, rows in model_rows.items():
-                sub = filt(rows)
-                k = sub[0]["k"]
-                pt = policy_table(sub, k=k)
-                for pol, label, op in pt:
-                    if pol == "agree" and label == "all (100%)":
-                        pred = lambda r: True
-                    elif pol == "agree":
-                        t = int(label.lstrip(">=").split("/")[0])
-                        pred = lambda r, t=t: (not r["tied"]) and r["top_count"] >= t
-                    elif pol == "flag_same":
-                        pred = lambda r: r["flag_same_pass"]
-                    else:
-                        t = int(label.split("& ")[1].lstrip(">=").split("/")[0])
-                        pred = lambda r, t=t: r["flag_same_pass"] and r["top_count"] >= t
-                    cov_ci = scene_bootstrap(sub, lambda s, f=pred: operating_point(s, f)["coverage"])
-                    risk_ci = scene_bootstrap(sub, lambda s, f=pred: operating_point(s, f)["risk"])
-                    lines.append(f"| {m} | {pol} | {label} | {op['n']}/{op['total']} ({op['errors']} err) | "
-                                 f"{fmt_ci(op['coverage'], cov_ci)} | {fmt_ci(op['risk'], risk_ci)} | {fmt_pct(op['precision'])} |")
-                    rc_csv_rows.append({"split": sname, "model": m, "policy": pol, "rule": label, "n": op["n"],
-                                        "total": op["total"], "errors": op["errors"], "coverage": round(op["coverage"], 4),
-                                        "risk": "" if math.isnan(op["risk"]) else round(op["risk"], 4)})
-                best5 = best_coverage_at_risk(pt, 0.05)
-                best10 = best_coverage_at_risk(pt, 0.10)
-                b5 = f"{best5[0]} ({best5[1]}): {best5[2]['coverage']*100:.1f}% cov at {best5[2]['risk']*100:.1f}% risk" if best5 else "none reached <= 5% risk"
-                b10 = f"{best10[0]} ({best10[1]}): {best10[2]['coverage']*100:.1f}% cov at {best10[2]['risk']*100:.1f}% risk" if best10 else "none reached <= 10% risk"
-                lines.append(f"| **{m} best** | <=5% risk | {b5} | | <=10% risk | {b10} | |")
+        lines += ["", "## 3. Selective prediction (100 Dallas pairs)", "",
+                  "| model | policy | rule | auto-approved | coverage (95% CI) | risk / error (95% CI) | precision |",
+                  "|---|---|---|---|---|---|---|"]
+        for m, rows in model_rows.items():
+            k = rows[0]["k"]
+            pt = policy_table(rows, k=k)
+            for pol, label, op in pt:
+                if pol == "agree" and label == "all (100%)":
+                    pred = lambda r: True
+                elif pol == "agree":
+                    t = int(label.lstrip(">=").split("/")[0])
+                    pred = lambda r, t=t: (not r["tied"]) and r["top_count"] >= t
+                elif pol == "flag_same":
+                    pred = lambda r: r["flag_same_pass"]
+                else:
+                    t = int(label.split("& ")[1].lstrip(">=").split("/")[0])
+                    pred = lambda r, t=t: r["flag_same_pass"] and r["top_count"] >= t
+                cov_ci = scene_bootstrap(rows, lambda s, f=pred: operating_point(s, f)["coverage"])
+                risk_ci = scene_bootstrap(rows, lambda s, f=pred: operating_point(s, f)["risk"])
+                lines.append(f"| {m} | {pol} | {label} | {op['n']}/{op['total']} ({op['errors']} err) | "
+                             f"{fmt_ci(op['coverage'], cov_ci)} | {fmt_ci(op['risk'], risk_ci)} | {fmt_pct(op['precision'])} |")
+                rc_csv_rows.append({"model": m, "policy": pol, "rule": label, "n": op["n"], "total": op["total"],
+                                    "errors": op["errors"], "coverage": round(op["coverage"], 4),
+                                    "risk": "" if math.isnan(op["risk"]) else round(op["risk"], 4)})
+            best5 = best_coverage_at_risk(pt, 0.05)
+            best10 = best_coverage_at_risk(pt, 0.10)
+            b5 = f"{best5[0]} ({best5[1]}): {best5[2]['coverage']*100:.1f}% cov at {best5[2]['risk']*100:.1f}% risk" if best5 else "none reached <= 5% risk"
+            b10 = f"{best10[0]} ({best10[1]}): {best10[2]['coverage']*100:.1f}% cov at {best10[2]['risk']*100:.1f}% risk" if best10 else "none reached <= 10% risk"
+            lines.append(f"| **{m} best** | <=5% risk | {b5} | | <=10% risk | {b10} | |")
 
         # 4. Cost and time
         lines += ["", "## 4. Cost and time", ""]
@@ -556,24 +550,27 @@ def write_outputs(todo, runs_by_model, meridian_rows, out=OUT, fig=FIG):
             if m == "luna":
                 lines.append(f"  - Per 100 pairs: k=1 ${cost_call*100:.3f}, k=3 ${cost_call*300:.3f}, k=5 ${cost_call*500:.3f}. "
                              f"Per 26-item report: k=1 ${cost_call*26:.4f}, k=3 ${cost_call*78:.4f}, k=5 ${cost_call*130:.4f}. "
-                             f"New Luna spend in Test 5 cache: ${cached_new_luna_spend():.3f} (cap ${CAP:.2f}).")
+                             f"New Luna spend on the 100 pairs: ${cached_new_luna_spend(keys=todo_keys):.3f} (cap ${CAP:.2f}).")
             else:
                 lines.append(f"  - Free (local Ollama). Sequential time per 26-item report: k=1 {sec*26/60:.1f} min, k=3 {sec*78/60:.1f} min, k=5 {sec*130/60:.1f} min.")
 
         # 5. Unanimous misses list
         lines += ["", "## 5. Unanimous (k/k) misses (where the model is confidently wrong)", "",
                   "| model | pair | category | expected | unanimous verdict | sample reason (run 1) |", "|---|---|---|---|---|---|"]
+        any_miss = False
         for m, rows in model_rows.items():
             k = rows[0]["k"]
             r1 = runs_by_model[m][0][1]
             for r in rows:
                 if (not r["tied"]) and r["top_count"] == k and (not r["right"]):
+                    any_miss = True
                     reason = (r1[r["key"]].get("reason") or "").replace("|", "/").replace("\n", " ")[:180]
                     lines.append(f"| {m} | {r['key']} | {r['category']} | {r['expected']} | {r['majority']} | {reason} |")
+        if not any_miss:
+            lines.append("| - | none | - | - | - | - |")
 
-        # Write CSVs and figures
         with open(out / "risk_coverage.csv", "w", encoding="utf-8", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["split", "model", "policy", "rule", "n", "total", "errors", "coverage", "risk"])
+            w = csv.DictWriter(f, fieldnames=["model", "policy", "rule", "n", "total", "errors", "coverage", "risk"])
             w.writeheader()
             w.writerows(rc_csv_rows)
 
@@ -614,8 +611,8 @@ def write_outputs(todo, runs_by_model, meridian_rows, out=OUT, fig=FIG):
             lines.append(f"| {pol} | {label} | {op['n']}/{op['total']} ({op['errors']} err) | {fmt_pct(op['coverage'])} | {fmt_pct(op['risk'])} | {fmt_pct(op['precision'])} |")
 
     lines += ["", "## Caveats", "",
-              "- All 125 Dallas photos are AI-edited copies of 25 report photos, so intervals are wide (25 scenes).",
-              "- The 25 `same` photos are AI redraws, not truly unchanged photos; some redraws introduce real visual differences.",
+              "- All 100 Dallas photos are AI-edited copies of 25 report photos, so intervals are wide (25 scenes).",
+              "- All 100 Dallas pairs have a true change (75 worse, 25 repaired), so false alarms on unchanged photos are not measured on Dallas.",
               "- Luna uses Test 3b's exact `high` reasoning and `detail: high` settings; Qwen3.5 4B runs locally with thinking off and default sampling.",
               ""]
     (out / "summary.md").write_text("\n".join(lines), encoding="utf-8")
@@ -629,8 +626,8 @@ def main(argv=None):
     ap.add_argument("--limit", type=int, default=0, help="Optional pair limit for a smoke test")
     args = ap.parse_args(argv)
 
-    todo = test3b.all_pairs()
-    assert len(todo) == 125, len(todo)
+    todo = dallas_pairs()
+    assert len(todo) == 100, len(todo)
     subset = todo[:args.limit] if args.limit else todo
 
     if args.go:
@@ -646,4 +643,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
-

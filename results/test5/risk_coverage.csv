@@ -1,33 +1,17 @@
-split,model,policy,rule,n,total,errors,coverage,risk
-All 125 Dallas pairs (includes 25 same redraws),luna,agree,5/5,110,125,10,0.88,0.0909
-All 125 Dallas pairs (includes 25 same redraws),luna,agree,>=4/5,118,125,15,0.944,0.1271
-All 125 Dallas pairs (includes 25 same redraws),luna,agree,>=3/5,125,125,19,1.0,0.152
-All 125 Dallas pairs (includes 25 same redraws),luna,agree,all (100%),125,125,19,1.0,0.152
-All 125 Dallas pairs (includes 25 same redraws),luna,flag_same,any non-same,100,125,10,0.8,0.1
-All 125 Dallas pairs (includes 25 same redraws),luna,agree+flag_same,non-same & 5/5,90,125,3,0.72,0.0333
-All 125 Dallas pairs (includes 25 same redraws),luna,agree+flag_same,non-same & >=4/5,96,125,7,0.768,0.0729
-All 125 Dallas pairs (includes 25 same redraws),luna,agree+flag_same,non-same & >=3/5,100,125,10,0.8,0.1
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree,5/5,74,125,5,0.592,0.0676
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree,>=4/5,105,125,15,0.84,0.1429
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree,>=3/5,119,125,23,0.952,0.1933
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree,all (100%),125,125,29,1.0,0.232
-All 125 Dallas pairs (includes 25 same redraws),qwen,flag_same,any non-same,91,125,17,0.728,0.1868
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree+flag_same,non-same & 5/5,59,125,4,0.472,0.0678
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree+flag_same,non-same & >=4/5,81,125,11,0.648,0.1358
-All 125 Dallas pairs (includes 25 same redraws),qwen,agree+flag_same,non-same & >=3/5,91,125,17,0.728,0.1868
-100 scored Dallas pairs,luna,agree,5/5,95,100,8,0.95,0.0842
-100 scored Dallas pairs,luna,agree,>=4/5,98,100,9,0.98,0.0918
-100 scored Dallas pairs,luna,agree,>=3/5,100,100,10,1.0,0.1
-100 scored Dallas pairs,luna,agree,all (100%),100,100,10,1.0,0.1
-100 scored Dallas pairs,luna,flag_same,any non-same,91,100,1,0.91,0.011
-100 scored Dallas pairs,luna,agree+flag_same,non-same & 5/5,88,100,1,0.88,0.0114
-100 scored Dallas pairs,luna,agree+flag_same,non-same & >=4/5,90,100,1,0.9,0.0111
-100 scored Dallas pairs,luna,agree+flag_same,non-same & >=3/5,91,100,1,0.91,0.011
-100 scored Dallas pairs,qwen,agree,5/5,68,100,0,0.68,0.0
-100 scored Dallas pairs,qwen,agree,>=4/5,91,100,2,0.91,0.022
-100 scored Dallas pairs,qwen,agree,>=3/5,97,100,3,0.97,0.0309
-100 scored Dallas pairs,qwen,agree,all (100%),100,100,6,1.0,0.06
-100 scored Dallas pairs,qwen,flag_same,any non-same,74,100,0,0.74,0.0
-100 scored Dallas pairs,qwen,agree+flag_same,non-same & 5/5,55,100,0,0.55,0.0
-100 scored Dallas pairs,qwen,agree+flag_same,non-same & >=4/5,70,100,0,0.7,0.0
-100 scored Dallas pairs,qwen,agree+flag_same,non-same & >=3/5,74,100,0,0.74,0.0
+model,policy,rule,n,total,errors,coverage,risk
+luna,agree,5/5,95,100,8,0.95,0.0842
+luna,agree,>=4/5,98,100,9,0.98,0.0918
+luna,agree,>=3/5,100,100,10,1.0,0.1
+luna,agree,all (100%),100,100,10,1.0,0.1
+luna,flag_same,any non-same,91,100,1,0.91,0.011
+luna,agree+flag_same,non-same & 5/5,88,100,1,0.88,0.0114
+luna,agree+flag_same,non-same & >=4/5,90,100,1,0.9,0.0111
+luna,agree+flag_same,non-same & >=3/5,91,100,1,0.91,0.011
+qwen,agree,5/5,68,100,0,0.68,0.0
+qwen,agree,>=4/5,91,100,2,0.91,0.022
+qwen,agree,>=3/5,97,100,3,0.97,0.0309
+qwen,agree,all (100%),100,100,6,1.0,0.06
+qwen,flag_same,any non-same,74,100,0,0.74,0.0
+qwen,agree+flag_same,non-same & 5/5,55,100,0,0.55,0.0
+qwen,agree+flag_same,non-same & >=4/5,70,100,0,0.7,0.0
+qwen,agree+flag_same,non-same & >=3/5,74,100,0,0.74,0.0
