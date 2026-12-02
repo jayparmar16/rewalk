@@ -681,10 +681,15 @@ The full numbers are in `results/findings.md`; each test has its own "rules" and
 - **The change map's threshold (T = 0.79) fired on 0 minor pairs,** so A2 was almost A1.
 - **Lesson:** more pixels or highlighted areas don't make a small real change stand out from the AI redraw's own differences. The limit is the test photos' noise floor as much as the model.
 
+**Test 5 (done, $0.237 new Luna spend; Qwen free):** selective prediction (`k = 5`, Test 3b prompt on all 125 Dallas pairs, plus free Meridian Test 2 `k = 3` cross-check; `scripts/test5.py`, `results/test5/`). `uv run pytest -q` passes (193 tests).
+- **Luna (`k = 5`):** single-run mean 89.4/100 (majority **90**: minor 17, moderate 24, severe 25, repaired 24; `same` 16/25). Neither `5/5` voting alone (88.0% cov, 9.1% risk) nor `flag_same` alone (80.0% cov, 10.0% risk) gets under 5% risk on all 125 pairs. **Combining both (`non-same & 5/5`) auto-approves 72.0% of the report (90/125) at 3.3% risk (96.7% precision, 3 errors)** — and 88.0% at 1.1% risk on the 100 scored pairs — for **$0.062 per 26-item report**.
+- **Why both are needed:** `5/5` voting catches the split-vote false alarms on `same` (7 of 9 were `<5/5`), while `flag_same` catches the unanimous `5/5` misses on minor/moderate damage (7 of 10 unanimous errors were `"same"`).
+- **Replicates on Meridian Test 2 (`k = 3`, 231 pairs, cached):** `3/3` alone 88.3% cov / 16.7% risk; `flag_same` alone 55.0% cov / 8.7% risk; **`non-same & 3/3` 47.6% cov (110/231) at 2.7% risk (97.3% precision, 3 errors)**.
+- **Qwen3.5 4B (local, thinking off, `k = 5`, 4.2 s/call):** Test 3b's describe-then-compare prompt lifted Qwen from 71/100 (Test 3) to **89.6/100 mean** (**94/100** majority: minor 21, moderate 23, severe 25, repaired 25; **0/68 unanimous errors on the 100 scored pairs**). **Crucial catch:** on the 25 `same` redraws Qwen only got **2/25** majority (6.4 mean), over-calling `"worse"`. On all 125 pairs, `5/5` voting cuts Qwen's risk from 23.2% down to **6.8%** at 59.2% coverage (still above the 5% risk target).
 
 **Open items:**
 1. **Put the Test 3b prompt into the app** (`rewalk/verdict.py`), with the report context the reader can find (Dallas-style deficiency text; Meridian has only the item table). Re-check on Meridian.
-2. **Research for the course** (`research_options.md`, untracked): the user picked Option 3, the change map (Test 4). The others are not started: Option 1 (does the model really use Photo 1? blind / swap / conflicting text), Option 2 (a just-noticeable-difference curve against humans), Option 4 (how much can be auto-approved), Option 5 (more models; Sol needs credentials).
+2. **Research for the course** (`research_options.md`, untracked): Option 3 (Test 4) and Option 4 (Test 5) are **done**. Not started: Option 1 (blind / swap / conflicting text), Option 2 (human JND comparison), Option 5 (more models; Sol needs credentials).
 3. **Figures and slides** for a 10-minute talk.
 4. **Write-up:** fill the `[CHECK]` notes in `LLVM-Writeup.docx` by hand; the final write-up is due Fri Dec 4. It must say the test photos are AI-edited copies.
 5. Smaller, still open: the 100 px reader rule ("Reader check and UI"); the caption reader takes a table header under photos on some Meridian pages (e.g. p. 29); the proposal update.
