@@ -674,7 +674,13 @@ The full numbers are in `results/findings.md`; each test has its own "rules" and
 - **"One more small X" for minor edits** on photos that already show damage: lost among the old damage (13 of 25 too subtle). The generic size-based wording works.
 - **The change map alone for minor damage** (Test 4, free part): AUROC 0.53 for minor against "same", which is chance. The AI redraw makes as many feature differences as a small defect. Scaling each map to 0–1 hid the signal, so the rules were amended to use raw scores.
 
-**Running now:** Test 4 (paid, about $0.40): Luna with aligned photos (A1), with close-ups only where the raw change beats a threshold (A2), and with a 2 x 2 zoom grid (A4), against A0 (91). Then the finer damage ladder (15/30/50%).
+**Test 4 (done, $0.35):** classic-vision guidance for Luna.
+- **Results:** A0 91, aligned (A1) 92, close-ups where the change map fires (A2) 90, 2 x 2 zoom grid (A4) 93. Moderate, severe and repaired are 24/25/24 in every arm; minor is 18, 19, 17, 20.
+- **No arm clearly beats A0.** The ranges overlap, and the run-to-run noise on identical requests is about 7%.
+- **The zoom grid raises minor hits (72% to 80%) but also false "worse" on the "same" pairs (16% to 28%).** In signal-detection terms, sensitivity d' is 1.58 (A0) against 1.42 (A4). That is a shift towards saying "worse", not better seeing.
+- **The change map's threshold (T = 0.79) fired on 0 minor pairs,** so A2 was almost A1.
+- **Lesson:** more pixels or highlighted areas don't make a small real change stand out from the AI redraw's own differences. The limit is the test photos' noise floor as much as the model.
+
 
 **Open items:**
 1. **Put the Test 3b prompt into the app** (`rewalk/verdict.py`), with the report context the reader can find (Dallas-style deficiency text; Meridian has only the item table). Re-check on Meridian.

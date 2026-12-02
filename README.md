@@ -269,4 +269,6 @@ Test 3 scores verdicts on 100 Dallas pairs: 25 report photos x minor, moderate, 
 
 - Run: `PYTHONUTF8=1 uv run python scripts/test3.py` and `scripts/test3b.py`. The answers are cached in `runs/test3_cache/`, so a re-run makes no calls.
 - `REWALK_VLM_REASONING=high` sends `reasoning_effort`, and `REWALK_VLM_DETAIL=high` sets the image detail (both Azure only; unset sends nothing).
-- Test 4 (a change map from LightGlue alignment and DINOv2 patch differences, to guide Luna) is in `scripts/test4.py`, `rewalk/change_map.py` and `results/test4/`.
+- **Test 4** adds classic vision to guide Luna. It uses a change map from LightGlue alignment and DINOv2 patch differences (`rewalk/change_map.py`), and sends close-ups of the changed areas or a 2 x 2 zoom grid (`scripts/test4.py`, `results/test4/`). Result:
+  - aligned photos 92, close-ups 90, zoom grid 93, against 91 without; within noise.
+  - The zoom grid catches more minor damage (80% against 72%), but it also calls more unchanged photos "worse" (28% against 16%), so sensitivity (d') does not improve.
