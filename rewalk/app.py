@@ -319,6 +319,12 @@ def make_app(runs=Path("runs"), port=None):
     def home():
         return FileResponse(Path(__file__).parent / "static" / "index.html")
 
+    @app.get("/runs/{rid}/review")  # declared before the /runs mount, which would otherwise answer 404 for it
+    def review_page(rid: str):
+        done_run(rid)  # unknown run: 404; not done: 409; the id is never turned into a path
+        return FileResponse(Path(__file__).parent / "static" / "review.html")
+
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.mount("/runs", StaticFiles(directory=runs), name="runs")
     return app
 

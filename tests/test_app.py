@@ -216,3 +216,20 @@ def test_too_big_upload_gets_413_and_leaves_no_folder(tmp_path, monkeypatch):
     assert res.status_code == 413
     assert list((tmp_path / "runs").iterdir()) == []
     app.state.pool.shutdown()
+
+
+def test_review_page_is_served_for_a_done_run(client):
+    rid = upload(client, [("pdf", PDF), JPG]).json()["id"]
+    wait(client, rid)
+    page = client.get(f"/runs/{rid}/review")
+    assert page.status_code == 200 and 'id="queue"' in page.text and "/static/logic.js" in page.text
+    assert client.get("/static/logic.js").status_code == 200
+
+
+def test_review_page_unknown_or_unsafe_run_is_404(client):
+    assert client.get("/runs/nope/review").status_code == 404
+    assert client.get("/runs/../review").status_code == 404
+
+
+def test_review_page_refuses_a_foreign_host(client):
+    assert client.get("/runs/x/review", headers={"host": "evil.test"}).status_code == 403
