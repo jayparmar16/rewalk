@@ -241,7 +241,7 @@ def test_pdf_routes_unknown_not_done_and_foreign_origin(env):
     assert c.post("/api/runs/r1/pdf", headers={"Host": "evil.example"}).status_code == 403
 
 
-def test_pipeline_carries_places_and_page_sizes_and_the_report_has_the_pages_view(pdf_path, tmp_path, monkeypatch):
+def test_pipeline_carries_places_and_page_sizes_and_the_report_has_no_pages_view(pdf_path, tmp_path, monkeypatch):
     from test_pipeline import fake, fake_ask
 
     from rewalk import match
@@ -254,8 +254,8 @@ def test_pipeline_carries_places_and_page_sizes_and_the_report_has_the_pages_vie
     assert all(p["places"] for p in res["report"]["photos"]) and res["page_sizes"]["1"] == [595.0, 842.0]
     assert json.loads((tmp_path / "run" / "results.json").read_text())["report"]["photos"][0]["places"][0]["page"] == 1
     html = (tmp_path / "run" / "report.html").read_text(encoding="utf-8")
-    assert 'id="tab-pages" hidden' in html and 'class="ol"' in html and 'data-act="keep"' in html and "Make updated PDF" in html
-    assert 'data-tab="over"' in html and "innerHTML" not in html
+    assert 'id="tab-pages"' not in html and 'class="ol"' not in html and "Make updated PDF" not in html  # the Pages view moved to /runs/<id>/review
+    assert '<a id="open-review" hidden' in html and "innerHTML" not in html
 
 
 def test_report_for_an_old_run_without_places_still_builds(tmp_path):
@@ -268,4 +268,4 @@ def test_report_for_an_old_run_without_places_still_builds(tmp_path):
            "set_aside": [], "no_match": [], "newer_found": [], "no_new_photo": []}
     web_report.write_report(res, tmp_path / "report.html")
     html = (tmp_path / "report.html").read_text(encoding="utf-8")
-    assert 'class="ol"' not in html and "Also on pages 9" in html and "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html
+    assert 'class="ol"' not in html and "pages 3, 9" in html and "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html

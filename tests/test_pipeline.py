@@ -149,7 +149,7 @@ def test_needs_review_flags(score, v, picker, why):
     assert pipeline.flags(score, v, picker, "megaloc") == why
 
 
-def test_report_has_review_controls_hidden_why_match_text_and_escapes_the_caption(tmp_path):
+def test_report_is_a_plain_report_with_why_match_text_and_an_open_in_review_link_and_escapes_the_caption(tmp_path):
     from rewalk import web_report
     evil = "<script>alert(1)</script>"
     cand = lambda i, s: {"id": i, "score": s}
@@ -167,14 +167,15 @@ def test_report_has_review_controls_hidden_why_match_text_and_escapes_the_captio
     html = (tmp_path / "report.html").read_text(encoding="utf-8")
     assert "<script>alert(1)" not in html and html.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 2  # the caption (title) and the text
     assert "innerHTML" not in html
-    assert '<div class="rev" hidden>' in html and 'class="rhead rev" hidden' in html and 'data-act="pick" data-m="b"' in html
-    assert "Why this match" in html and "Report text" in html and "does not re-run the verdict" in html
+    assert 'data-act=' not in html and 'id="tab-pages"' not in html and 'class="rev"' not in html and "pdfbar" not in html
+    assert '<a id="open-review" hidden' in html and "does not re-run the verdict" not in html
+    assert "Why this match" in html and "Report text" in html
     assert 'data-flag=1' in html and 'data-f="flag"' in html and "Needs review (1)" in html
     assert "26 AI calls, 35k tokens, $0.0057, 2 min" in html
     assert html.index("Wall\nGood") > 0  # blank lines in the page text are dropped
 
 
-def test_report_css_styles_the_candidate_buttons_and_keeps_the_no_verdict_badge_readable():
+def test_report_css_keeps_the_no_verdict_badge_readable_and_has_no_review_styles():
     from rewalk import web_report
-    assert "button.rev" in web_report.CSS  # the "Use this one" buttons carry the rev class themselves
     assert ".v.none{background:#4b5563;color:#fff}" in web_report.CSS  # the generic .none rule would otherwise grey the text
+    assert "button.rev" not in web_report.CSS and ".pbar" not in web_report.CSS
