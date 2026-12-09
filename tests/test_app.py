@@ -233,3 +233,14 @@ def test_review_page_unknown_or_unsafe_run_is_404(client):
 
 def test_review_page_refuses_a_foreign_host(client):
     assert client.get("/runs/x/review", headers={"host": "evil.test"}).status_code == 403
+
+
+def test_runs_say_where_they_came_from(client, tmp_path):
+    rid = upload(client, [("pdf", PDF), JPG]).json()["id"]
+    wait(client, rid)
+    assert client.get("/api/runs").json()[0]["source"] == "app"
+    cli = tmp_path / "runs" / "2020-01-01_000000"  # a run made by the command line has no status.json
+    cli.mkdir()
+    (cli / "results.json").write_text(json.dumps({"created": "2020-01-01T00:00:00", "pdf": "x.pdf", "settings": {},
+                                                  "replaced": [], "set_aside": [], "no_match": []}), encoding="utf-8")
+    assert {r["id"]: r["source"] for r in client.get("/api/runs").json()}[cli.name] == "cli"

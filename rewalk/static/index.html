@@ -1,298 +1,225 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Re-Walk</title>
-<link rel="icon" href="data:,">  <!-- no favicon: stops a 404 on /favicon.ico -->
 <style>
-  :root {
-    --bg: #f6f7f9; --card: #fff; --fg: #1f2328; --muted: #5b636d; --line: #d6dae0;
-    --accent: #1d4ed8; --btn: #1d4ed8; --accent-fg: #fff; --ok: #15803d; --bad: #b91c1c; --warn: #b45309; --idle: #4b5563;
-    --errfg: #b91c1c; --track: #e3e6ea; --code: #f0f2f5;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14171a; --card: #1d2125; --fg: #e6e8ea; --muted: #9aa3ad; --line: #343a41;
-      --accent: #5b8def; --accent-fg: #fff; --errfg: #f87171; --track: #2d333a; --code: #14171a;
-    }
-  }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); margin: 0; padding: 1.2rem 1rem 3rem; }
-  main { max-width: 1100px; margin: 0 auto; }
-  h1 { font-size: 1.7rem; margin: 0 0 .2rem; }
-  h2 { font-size: 1.15rem; margin: 0 0 .8rem; }
-  .lead { color: var(--muted); margin: 0 0 1.2rem; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; margin-bottom: 1.2rem; }
-
-  /* form */
-  .drops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1rem; }
-  .drop { position: relative; display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-height: 6.5rem; padding: .8rem;
-          border: 2px dashed var(--line); border-radius: 8px; text-align: center; cursor: pointer; }
-  .drop:hover, .drop.over { border-color: var(--accent); }
-  .drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .drop.has { border-style: solid; border-color: var(--ok); }
-  .drop.bad { border-color: var(--bad); }
-  .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-  .drop b { font-size: 1rem; }
-  .drop .hint { color: var(--muted); font-size: .85rem; }
-  .drop .chosen { color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
-  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
-  .opts label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; color: var(--muted); }
-  select, input[type=date] { font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-height: 2.4rem; }
-  .check { flex-direction: row !important; align-items: center; gap: .5rem !important; color: var(--fg) !important; }
-  .go { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  button, .btn { font: inherit; display: inline-block; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
-                 color: var(--fg); cursor: pointer; text-decoration: none; min-height: 2.4rem; }
-  button.primary, .btn.primary { background: var(--btn); border-color: var(--btn); color: var(--accent-fg); font-weight: 600; }
-  button:disabled { opacity: .6; cursor: default; }
-  #msg { color: var(--errfg); font-weight: 600; overflow-wrap: anywhere; }
-  #msg.okmsg { color: var(--ok); }
-
-  /* badges and the live run */
-  .badge { display: inline-block; padding: .05rem .65rem; border-radius: 999px; color: #fff; font-size: .85rem; font-weight: 700; }
-  .badge.queued { background: var(--idle); } .badge.running { background: var(--btn); }
-  .badge.done { background: var(--ok); } .badge.failed { background: var(--bad); }
-  .live-head { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-bottom: .6rem; }
-  .live-head h2 { margin: 0; overflow-wrap: anywhere; }
-  .bar { height: 12px; background: var(--track); border-radius: 6px; overflow: hidden; }
-  .bar > div { height: 100%; background: var(--accent); border-radius: 6px; width: 0; transition: width .3s; }
-  .bar.done > div { background: var(--ok); width: 100%; } .bar.failed > div { background: var(--bad); width: 100%; }
-  .bar.wait > div { width: 35%; animation: slide 1.4s ease-in-out infinite alternate; }
-  @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
-  @media (prefers-reduced-motion: reduce) { .bar.wait > div { animation: none; width: 100%; opacity: .5; } .bar > div { transition: none; } }
-  #step { margin: .5rem 0; overflow-wrap: anywhere; }
-  #steperr { color: var(--errfg); font-weight: 600; overflow-wrap: anywhere; }
-  #logbox summary { cursor: pointer; color: var(--muted); padding: .3rem 0; }
-  pre { background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .9rem; max-height: 16em; overflow: auto; margin: .3rem 0 0; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-  /* runs */
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-  td.name { max-width: 16rem; overflow-wrap: anywhere; }
-  td.when { white-space: nowrap; }
-  .small { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
-  .err { color: var(--errfg); font-size: .9rem; margin: .3rem 0 0; overflow-wrap: anywhere; max-width: 28rem; }
-  .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
-  .empty { color: var(--muted); }
-
-  @media (max-width: 760px) {
-    .drops { grid-template-columns: 1fr; }
-    thead { display: none; }
-    table, tbody, tr, td { display: block; width: 100%; }
-    tr { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; margin-bottom: .7rem; }
-    td { border: 0; padding: .2rem 0; max-width: none !important; white-space: normal !important; }
-    td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: .8rem; }
-  }
+:root{--bg:#f5f4f0;--card:#fff;--fg:#1d1c1a;--muted:#5e5b55;--line:#e2dfd8;--accent:#1f4fd1;--accentfg:#fff;--ok:#24603d;--warn:#8a3209;--bad:#b91c1c;--btnline:#cfcac0;--off:#e4e1da}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1d2125;--fg:#e6e8ea;--muted:#a3abb4;--line:#343a41;--accent:#7aa7ff;--accentfg:#0b1220;--ok:#8fd1a6;--warn:#f3b48a;--bad:#ff9b9b;--btnline:#4a525b;--off:#2d3338}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Inter,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 12px}
+.lead{color:var(--muted);margin:0 0 22px;font-size:1.05rem}
+a{color:var(--accent)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:22px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.drop{position:relative;display:flex;flex-direction:column;gap:4px;min-height:150px;padding:14px;border:2px dashed var(--btnline);border-radius:12px;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--accent)}.drop:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.drop.has{border-style:solid;border-color:var(--ok)}.drop.bad{border-color:var(--bad)}
+.drop input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.num{width:28px;height:28px;border-radius:50%;background:var(--fg);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
+.drop b{font-size:1.05rem}.hint{color:var(--muted);font-size:.85rem}.chosen{color:var(--ok);font-weight:600;overflow-wrap:anywhere}
+.alt{display:block;margin-top:auto;font-size:.8rem;color:var(--muted)}
+.alt label{position:relative;display:inline-block;color:var(--accent);text-decoration:underline;cursor:pointer}
+.alt input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.go{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+button,.btn{font:inherit;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--btnline);background:var(--card);color:var(--fg);font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accentfg)}
+button:disabled{background:var(--off);border-color:var(--off);color:var(--muted);cursor:not-allowed}
+#msg{color:var(--bad);font-weight:600;overflow-wrap:anywhere}#msg.okmsg{color:var(--ok)}
+details.adv{margin:0 0 14px}details.adv summary{cursor:pointer;color:var(--muted);font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+.opts label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+select,input[type=date]{font:inherit;min-height:40px;padding:0 8px;border:1px solid var(--btnline);border-radius:8px;background:var(--bg);color:var(--fg)}
+.check{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--fg)!important}
+.run ol{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.run li{display:flex;align-items:baseline;gap:10px}.dot{width:22px;flex:none;text-align:center;font-weight:700}
+.run li.done .dot{color:var(--ok)}.run li.active .dot{color:var(--accent)}.run li.waiting{color:var(--muted)}
+.run li .d{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.bar{height:8px;background:var(--off);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.rc{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.rc h3{margin:0;font-size:1rem;overflow-wrap:anywhere}.rc .sub{color:var(--muted);font-size:.85rem}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.75rem;font-weight:700;color:#fff;background:var(--muted);align-self:flex-start}
+.badge.done{background:var(--ok)}.badge.failed{background:var(--bad)}.badge.running,.badge.queued{background:var(--accent);color:var(--accentfg)}
+.err{color:var(--bad);font-size:.85rem;overflow-wrap:anywhere;margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;align-items:center}.row a.plain{font-size:.85rem}
+#research{margin-top:14px}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
 </style>
+</head>
+<body>
 <main>
 <h1>Re-Walk</h1>
-<p class="lead">Bring a Property Condition Assessment's photos up to date. Some photos in a report may be AI-edited.</p>
+<p class="lead">Drop in last time's report and this visit's photos. You get the photos matched, checked by AI, and an updated PDF to review.</p>
 
-<section>
-  <h2>New run</h2>
+<section id="start">
   <form id="form" novalidate>
-    <div class="drops">
-      <label class="drop" id="drop-pdf"><b>Report (PDF)</b><span class="hint">Drop the PDF here or click to choose</span>
+    <div class="steps">
+      <label class="drop" id="drop-pdf"><span class="num">1</span><b>The old report</b><span class="hint">Drop the PDF here or click to choose</span>
         <span class="chosen" id="what-pdf"></span>
         <input type="file" name="pdf" accept=".pdf,application/pdf"></label>
-      <label class="drop" id="drop-folder"><b>Photo folder</b><span class="hint">Drop a folder here or click to choose</span>
+      <div class="drop" id="drop-folder"><span class="num">2</span><b>This visit's photos</b><span class="hint">Drop a folder here or click to choose</span>
         <span class="chosen" id="what-folder"></span>
-        <input type="file" id="folder" webkitdirectory multiple></label>
-      <label class="drop" id="drop-files"><b>Or some photo files</b><span class="hint">.jpg, .png, .heic</span>
-        <span class="chosen" id="what-files"></span>
-        <input type="file" id="files" accept=".jpg,.jpeg,.png,.heic,.heif" multiple></label>
+        <input type="file" id="folder" webkitdirectory multiple aria-label="Photo folder">
+        <span class="alt" style="position:relative;z-index:1">or <label>choose some photo files<input type="file" id="files" accept=".jpg,.jpeg,.png,.heic,.heif" multiple></label> <span id="what-files"></span></span></div>
+      <div class="drop" style="cursor:default;border-style:solid"><span class="num">3</span><b>Start</b>
+        <span class="hint" id="willdo">Choose the report and the photos first.</span>
+        <button class="primary" id="start-btn" disabled style="margin-top:auto">Start</button></div>
     </div>
-    <div class="opts">
-      <label>Report date (empty: read it from the PDF)<input type="date" name="report_date"></label>
-      <label>Embedder
-        <select name="embedder"><option>clip</option><option>dinov2</option><option selected>megaloc</option></select></label>
-      <label class="check"><input type="checkbox" id="verdicts" checked> Get verdicts (needs the Azure keys in .env)</label>
-    </div>
-    <div class="go"><button class="primary" id="start">Start</button><span id="msg" role="alert"></span></div>
+    <details class="adv"><summary>Advanced settings</summary>
+      <div class="opts">
+        <label>Report date (empty: read it from the PDF)<input type="date" name="report_date" id="report_date"></label>
+        <label>Photo matcher
+          <select name="embedder"><option value="megaloc" selected>MegaLoc (recommended)</option><option value="dinov2">DINOv2</option><option value="clip">CLIP</option></select></label>
+        <label class="check"><input type="checkbox" id="verdicts" checked> Check condition with AI (needs the Azure keys in .env)</label>
+      </div>
+    </details>
+    <div class="go"><span id="msg" role="alert"></span></div>
   </form>
 </section>
 
-<section id="current" hidden>
-  <div class="live-head"><h2 id="curid"></h2><span class="badge" id="curstate"></span></div>
-  <div class="bar wait" id="bar" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
-  <p id="step" aria-live="polite"></p>
-  <p id="steperr" hidden></p>
-  <details id="logbox" open><summary>Full log</summary><pre id="log" tabindex="0"></pre></details>
+<section class="run" id="current" hidden>
+  <h2 id="curname"></h2>
+  <div class="bar"><i id="curbar" style="width:0"></i></div>
+  <ol id="curlist" aria-live="polite"></ol>
+  <p class="err" id="curerr" hidden></p>
+  <div class="row" id="curact"></div>
 </section>
 
 <section>
-  <h2>Runs</h2>
-  <table>
-    <thead><tr><th>Started</th><th>Report</th><th>Options</th><th>State</th><th>Results</th><th></th></tr></thead>
-    <tbody id="runs"></tbody>
-  </table>
-  <p class="empty" id="none" hidden>No runs yet.</p>
+  <h2>Your reports</h2>
+  <div class="cards" id="cards"></div>
+  <p class="hint" id="none" hidden>No reports yet. Start one above.</p>
+  <details id="research" hidden><summary id="researchsum"></summary><div class="cards" id="rcards" style="margin-top:12px"></div></details>
 </section>
 </main>
-
+<script src="/static/logic.js"></script>
 <script>
-// All text from the server goes in with textContent, never innerHTML.
+"use strict";
+// Everything from the server goes in with textContent or attributes, never as HTML.
 const $ = (id) => document.getElementById(id);
-let current = null;   // the run whose log is shown
-let polling = false;  // true until the shown run is seen finished
-let stick = true;     // keep the log at the bottom (until the user scrolls up)
-let lastRuns = "";    // the last list drawn, so an unchanged list is not rebuilt (that would drop keyboard focus)
-
-function pick(id) {
-  current = id;
-  polling = true;
-  stick = true;
-  $("curid").textContent = id;
-  $("current").hidden = false;
-}
-
-function el(tag, text, cls) {
-  const x = document.createElement(tag);
-  if (text !== undefined) x.textContent = text;
-  if (cls) x.className = cls;
-  return x;
-}
-
-function cell(tr, label, ...kids) {
-  const td = tr.insertCell();
-  if (label) td.dataset.label = label;
-  td.append(...kids);
-  return td;
-}
-
-function row(r) {
-  const tr = document.createElement("tr");
-  const o = r.options || {};
-  const step = r.state === "running" ? r.progress[0] || "" : "";
-  const state = [el("span", r.state, "badge " + r.state)];
-  if (step) state.push(el("div", step, "small"));
-  if (r.state === "failed") state.push(el("p", r.error || "failed", "err"));
-  const counts = r.counts ? el("span", `${r.counts.replaced} replaced, ${r.counts.set_aside} set aside, ${r.counts.no_match} no match` + (r.reviewed ? `, reviewed ${r.reviewed}/${r.counts.replaced}` : "")) : "";
-  const log = el("button", "Log");
-  log.type = "button";
-  log.dataset.focus = r.id;
-  log.onclick = () => { pick(r.id); refresh(); $("current").scrollIntoView({ block: "nearest" }); };
-  const actions = [log];
-  if (r.state === "done") {
-    const a = el("a", "Open report", "btn primary");
-    a.href = "/runs/" + encodeURIComponent(r.id) + "/report.html";
-    actions.unshift(a);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
   }
-  cell(tr, "Started", r.created.replace("T", " ")).className = "when";
-  cell(tr, "Report", r.pdf).className = "name";
-  cell(tr, "Options", el("span", [o.embedder, o.picker, o.verdicts ? "verdicts" : "no verdicts", o.report_date].filter(Boolean).join(" / "), "small"));
-  cell(tr, "", ...state);
-  cell(tr, r.counts ? "Results" : "", counts);
-  cell(tr, "", el("div", undefined, "actions")).firstChild.append(...actions);
-  return tr;
+  n.append(...kids.flat().filter((x) => x != null && x !== false));
+  return n;
+};
+const runUrl = (id, tail) => '/runs/' + encodeURIComponent(id) + '/' + tail;
+const DATE_ERR = /report date|date of the report|no date/i;
+let current = null;   // the run shown in the live panel
+let lastRuns = '';    // the last list drawn; an unchanged list is not rebuilt (that would drop keyboard focus)
+
+function card(r) {
+  const done = r.state === 'done', c = r.counts;
+  const badge = { queued: 'Waiting', running: 'Running', done: 'Ready', failed: 'Failed' }[r.state] || r.state;
+  const decided = done && c ? (r.reviewed || 0) + ' of ' + c.replaced + ' decided' : '';
+  const main = done ? el('a', { class: 'btn primary', href: runUrl(r.id, 'review'), text: r.reviewed ? 'Continue review' : 'Start reviewing' })
+    : r.state === 'failed' ? el('button', { type: 'button', text: 'Retry', onclick: () => { $('start').scrollIntoView(); showFailure(r); } })
+    : el('button', { type: 'button', text: 'Watch', onclick: () => { current = r.id; refresh(); } });
+  return el('div', { class: 'rc' }, el('span', { class: 'badge ' + r.state, text: badge }), el('h3', { text: r.pdf }),
+    el('span', { class: 'sub', text: r.created.replace('T', ' ').slice(0, 16) + (decided ? ' · ' + decided : '') + (done && c ? ' · ' + c.replaced + ' matched' : '') }),
+    r.state === 'failed' ? el('p', { class: 'err', text: r.error || 'failed' }) : null,
+    el('div', { class: 'row' }, main, done ? el('a', { class: 'plain', href: runUrl(r.id, 'report.html'), text: 'Printable report' }) : null));
 }
 
-// "Verdict 7/26: p030_2" gives a percentage; any other step has no known length.
-function showStep(r) {
-  const last = r.progress[r.progress.length - 1] || "";
-  const m = /^Verdict (\d+)\/(\d+)/.exec(last);
-  const bar = $("bar");
-  bar.className = "bar " + (r.state === "done" || r.state === "failed" ? r.state : m ? "" : "wait");
-  const pct = m ? Math.round((100 * m[1]) / m[2]) : r.state === "done" ? 100 : null;
-  if (pct === null) bar.removeAttribute("aria-valuenow"); else bar.setAttribute("aria-valuenow", pct);
-  bar.firstElementChild.style.width = m && r.state !== "done" ? pct + "%" : "";
-  const badge = $("curstate");
-  badge.textContent = r.state;
-  badge.className = "badge " + r.state;
-  $("step").textContent = r.state === "queued" ? "Waiting for the earlier runs to finish"
-    : r.state === "done" ? "Done" : r.state === "failed" ? "Stopped" : m ? `${last} (${pct}%)` : last;
-  $("steperr").hidden = !r.error;
-  $("steperr").textContent = r.error ? "Failed: " + r.error : "";
+function showFailure(r) {
+  const dateProblem = DATE_ERR.test(r.error || '');
+  $('msg').className = '';
+  $('msg').textContent = dateProblem ? 'The report has no date. Add the report date and retry.' : 'That run failed: ' + (r.error || 'unknown error') + ' Choose the files again to retry.';
+  if (dateProblem) { document.querySelector('details.adv').open = true; $('report_date').focus(); }
 }
 
 async function refresh() {
   try {
-    const runs = await (await fetch("/api/runs")).json();
+    const runs = await (await fetch('/api/runs')).json();
     const now = JSON.stringify(runs);
     if (now !== lastRuns) {
       lastRuns = now;
-      const had = document.activeElement && document.activeElement.dataset.focus;
-      $("runs").replaceChildren(...runs.map(row));
-      $("none").hidden = runs.length > 0;
-      if (had) { const b = document.querySelector(`[data-focus="${CSS.escape(had)}"]`); if (b) b.focus(); }
+      const app = runs.filter((r) => r.source !== 'cli'), cli = runs.filter((r) => r.source === 'cli');  // a run without a source predates the field and came from the app
+      $('cards').replaceChildren(...app.map(card));
+      $('none').hidden = app.length > 0;
+      $('research').hidden = !cli.length;
+      $('researchsum').textContent = 'Show research runs (' + cli.length + ')';
+      $('rcards').replaceChildren(...cli.map(card));
     }
-    if (!current) {  // a reload while a run is going: pick it up again
-      const active = runs.find((r) => r.state === "queued" || r.state === "running");
-      if (active) pick(active.id);
-    }
-    if (current && polling) {
-      const r = await (await fetch("/api/runs/" + encodeURIComponent(current))).json();
-      showStep(r);
-      const log = $("log"), text = r.progress.join("\n") + (r.error ? "\nFAILED: " + r.error : "");
-      if (log.textContent !== text) {
-        // Follow the newest line only if the reader is already at the bottom, so scrolling up to read stays put.
-        const atBottom = stick || log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-        log.textContent = text;
-        if (atBottom) log.scrollTop = log.scrollHeight;
-        stick = false;
-      }
-      if (r.state === "done" || r.state === "failed") polling = false;
-    }
+    if (!current) { const a = runs.find((r) => r.state === 'queued' || r.state === 'running'); if (a) current = a.id; }
+    if (current) await live();
   } catch (e) { /* the app may be restarting; try again next second */ }
 }
-// ponytail: plain polling once a second instead of websockets/SSE. Fine for one user.
-setInterval(refresh, 1000);
+
+async function live() {
+  const r = await (await fetch('/api/runs/' + encodeURIComponent(current))).json();
+  const steps = RW.runSteps(r.progress, r.counts && r.counts.replaced);
+  const doneN = steps.filter((s) => s.state === 'done').length;
+  $('current').hidden = false;
+  $('curname').textContent = r.pdf || r.id;
+  $('curbar').style.width = (r.state === 'done' ? 100 : Math.round(100 * (doneN + (steps.some((s) => s.state === 'active') ? 0.5 : 0)) / steps.length)) + '%';
+  $('curlist').replaceChildren(...steps.map((s) => el('li', { class: s.state },
+    el('span', { class: 'dot', text: s.state === 'done' ? '✓' : s.state === 'active' ? '●' : '○' }), el('span', {}, el('b', { text: s.label }), ' ', el('span', { class: 'd', text: s.detail })))));
+  $('curerr').hidden = !r.error;
+  $('curerr').textContent = r.error ? 'Failed: ' + r.error : '';
+  $('curact').replaceChildren(...(r.state === 'done' ? [el('a', { class: 'btn primary', href: runUrl(r.id, 'review'), text: 'Start reviewing' })] : []));
+  if (r.state === 'failed') { showFailure(r); current = null; }
+  else if (r.state === 'done') current = null;  // the card below carries on from here
+}
+setInterval(refresh, 1000);  // ponytail: plain polling once a second instead of websockets; fine for one engineer
 refresh();
 
-// What each picker has chosen, written under its box; the boxes are labels over transparent file inputs, so dropping works natively.
+// What each picker holds, written in its box. The boxes are labels over transparent file inputs, so dropping works natively.
 function what() {
-  const f = $("form").elements.pdf.files;
-  $("what-pdf").textContent = f.length ? f[0].name : "";
-  $("drop-pdf").classList.toggle("has", f.length > 0);
-  for (const k of ["folder", "files"]) {
-    const n = $(k).files.length;
-    $("what-" + k).textContent = n ? n + (n === 1 ? " file" : " files") + " selected" : "";
-    $("drop-" + k).classList.toggle("has", n > 0);
-  }
-  for (const d of document.querySelectorAll(".drop")) d.classList.remove("bad");
+  const f = $('form').elements.pdf.files, n = $('folder').files.length, m = $('files').files.length, photos = n + m;
+  $('what-pdf').textContent = f.length ? f[0].name : '';
+  $('drop-pdf').classList.toggle('has', f.length > 0);
+  $('what-folder').textContent = n ? n + (n === 1 ? ' file' : ' files') + ' selected' : '';
+  $('what-files').textContent = m ? m + (m === 1 ? ' file' : ' files') + ' selected' : '';
+  $('drop-folder').classList.toggle('has', photos > 0);
+  for (const d of document.querySelectorAll('.drop')) d.classList.remove('bad');
+  $('start-btn').disabled = !(f.length && photos);
+  $('willdo').textContent = f.length && photos ? 'Matches ' + photos + ' photos to ' + f[0].name + ', then asks the AI what changed. A few minutes.' : 'Choose the report and the photos first.';
 }
-$("form").addEventListener("change", what);
-for (const d of document.querySelectorAll(".drop")) {
-  d.addEventListener("dragenter", () => d.classList.add("over"));
-  for (const t of ["dragleave", "drop"]) d.addEventListener(t, () => d.classList.remove("over"));
+$('form').addEventListener('change', what);
+for (const d of document.querySelectorAll('.drop')) {
+  d.addEventListener('dragenter', () => d.classList.add('over'));
+  for (const t of ['dragleave', 'drop']) d.addEventListener(t, () => d.classList.remove('over'));
 }
 
-$("form").addEventListener("submit", async (ev) => {
+$('form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const msg = $("msg"), form = ev.target;
-  msg.className = "";
-  msg.textContent = "";
-  const pdf = form.elements.pdf.files, photos = [...$("folder").files, ...$("files").files];
-  if (!pdf.length) { $("drop-pdf").classList.add("bad"); msg.textContent = "Choose the report as a .pdf file first."; return; }
-  if (!photos.length) {
-    $("drop-folder").classList.add("bad"); $("drop-files").classList.add("bad");
-    msg.textContent = "Choose a photo folder or some photo files first.";
-    return;
-  }
+  const msg = $('msg'), form = ev.target;
+  const pdf = form.elements.pdf.files, photos = [...$('folder').files, ...$('files').files];
+  msg.className = ''; msg.textContent = '';
+  if (!pdf.length || !photos.length) return;
   const fd = new FormData(form);
-  fd.set("verdicts", $("verdicts").checked ? "true" : "false");
-  for (const f of photos) fd.append("photos", f, f.name);
-  msg.textContent = "Uploading, this can take a while for a big folder...";
-  $("start").disabled = true;
-  const res = await fetch("/api/runs", { method: "POST", body: fd }).catch(() => null);
-  $("start").disabled = false;
-  if (!res) { msg.textContent = "Could not reach the app."; return; }
+  fd.set('verdicts', $('verdicts').checked ? 'true' : 'false');
+  fd.delete('photos');
+  for (const f of photos) fd.append('photos', f, f.name);
+  msg.textContent = 'Uploading, this can take a while for a big folder...';
+  $('start-btn').disabled = true;
+  const res = await fetch('/api/runs', { method: 'POST', body: fd }).catch(() => null);
+  if (!res) { msg.textContent = 'Could not reach the app.'; what(); return; }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    msg.textContent = res.status === 413 ? "That upload is too big (the limit is 4 GB)."
-      : typeof body.detail === "string" ? body.detail : "The upload was not accepted.";
+    msg.textContent = res.status === 413 ? 'That upload is too big (the limit is 4 GB).' : typeof body.detail === 'string' ? body.detail : 'The upload was not accepted.';
+    what();
     return;
   }
   const { id } = await res.json();
-  form.reset();  // the files are saved on the server now; don't keep them in the form
+  form.reset();  // the files are saved on the server now
   what();
-  msg.className = "okmsg";
-  msg.textContent = "Started.";
-  pick(id);
+  msg.className = 'okmsg'; msg.textContent = 'Started.';
+  current = id;
   refresh();
 });
+what();
 </script>
+</body>
 </html>

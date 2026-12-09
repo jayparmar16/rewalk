@@ -125,7 +125,7 @@ def make_app(runs=Path("runs"), port=None):
                 res = json.loads((d / "results.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return None
-            st = {"state": "done", "created": res["created"], "pdf": res["pdf"], "options": res["settings"], "counts": counts(d), "progress": []}
+            st = {"source": "cli", "state": "done", "created": res["created"], "pdf": res["pdf"], "options": res["settings"], "counts": counts(d), "progress": []}
         return {"id": d.name, **st}
 
     for f in runs.glob("*/status.json"):  # a run still queued or running when the app stopped will never finish
@@ -181,7 +181,7 @@ def make_app(runs=Path("runs"), port=None):
         for p in photos:
             save_upload(p, inputs / "photos" / safe_name(p.filename, taken))
         opts = {"report_date": report_date, "embedder": embedder, "picker": "first", "verdicts": verdicts}  # ponytail: the only picker now (Tests 1b, 1f); lightglue and vlm stay in match.py for the test scripts
-        live[rid] = {"state": "queued", "created": now(), "pdf": safe_name(pdf.filename, set()), "options": opts, "progress": []}
+        live[rid] = {"source": "app", "state": "queued", "created": now(), "pdf": safe_name(pdf.filename, set()), "options": opts, "progress": []}
         save(rid)
         pool.submit(work, rid, opts)
         return {"id": rid}
