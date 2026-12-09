@@ -57,11 +57,11 @@ kbd{font:inherit;font-size:.7rem;border:1px solid var(--btnline);border-radius:4
 .done h2{margin:.2rem 0}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.stats b{display:block;font-size:1.8rem;line-height:1.1}
 .changes{list-style:none;margin:0;padding:0}.changes li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
-.changes .n{min-width:220px;font-weight:600}
+.changes .n{min-width:220px;font-weight:600}.changes .sub{flex:1 1 100%}
 @media(max-width:900px){#queue,#context{max-width:none}.pair{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .modes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.frame{position:relative;aspect-ratio:4/3;width:min(100%,calc(72vh*4/3));background:var(--off);border-radius:12px;overflow:hidden;touch-action:none;user-select:none}
+.frame{margin-inline:auto;position:relative;aspect-ratio:4/3;width:min(100%,max(420px,calc((100vh - 580px)*4/3)));background:var(--off);border-radius:12px;overflow:hidden;touch-action:none;user-select:none}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .frame .cliptop{position:absolute;inset:0}
 .frame .tag{position:absolute;top:10px;padding:3px 10px;border-radius:99px;background:rgba(20,19,17,.78);color:#fff;font-size:.75rem;font-weight:600}
@@ -381,7 +381,8 @@ function contextColumn() {
   $('context').replaceChildren(...[
     png ? el('div', { class: 'card' }, el('b', { text: 'Where it goes' }), el('div', { class: 'pagebox', style: 'margin-top:8px' }, el('img', { src: base + png, alt: 'Report page ' + page, loading: 'lazy' }), boxes),
       el('a', { href: base + png, target: '_blank', rel: 'noopener', text: 'Open page ' + page })) : null,
-    said ? el('details', { class: 'side', open: true }, el('summary', { text: 'What the report said' }), el('p', { class: 'rtext', text: said })) : null,
+    said ? el('details', { class: 'side', open: !S.pick },  // folded while picking, so the top 5 come into view
+       el('summary', { text: 'What the report said' }), el('p', { class: 'rtext', text: said })) : null,
     cands.length ? el('details', { class: 'side', open: S.pick, ontoggle: (e) => { S.pick = e.target.open; } }, el('summary', { text: 'Why this photo was matched' }),
       el('p', { class: 'help', text: 'The report photos that look most like the new one. Not the right spot? Pick the right one, or none.' }), el('div', { class: 'cands' }, cands),
       el('button', { type: 'button', class: 'ghost', style: 'margin-top:8px;width:100%', text: 'None of these', onclick: () => decide('keep') })) : null,
