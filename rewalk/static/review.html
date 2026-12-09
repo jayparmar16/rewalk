@@ -5,6 +5,61 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Re-Walk review</title>
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--fg:#1d1c1a;--muted:#5e5b55;--line:#e2dfd8;--accent:#1f4fd1;--accentfg:#fff;--soft:#e9eefb;--ok:#24603d;--okbg:#eef5f0;--warn:#8a3209;--btnbg:#fff;--btnline:#cfcac0;--off:#e4e1da}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1d2125;--fg:#e6e8ea;--muted:#a3abb4;--line:#343a41;--accent:#7aa7ff;--accentfg:#0b1220;--soft:#1f2a44;--ok:#8fd1a6;--okbg:#17281e;--warn:#f3b48a;--btnbg:#252a30;--btnline:#4a525b;--off:#2d3338}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Inter,sans-serif}
+a{color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#head{background:var(--card);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+#head .title{flex:1 1 240px;min-width:0}
+#head h1{margin:0;font-size:1.25rem;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:.85rem}
+.progress{width:220px}.bar{height:8px;background:var(--off);border-radius:99px;overflow:hidden;margin-top:4px}.bar>i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.primary{min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--accent);color:var(--accentfg);font-weight:600}
+.primary:disabled{background:var(--off);color:var(--muted);cursor:not-allowed}
+.ghost{min-height:44px;padding:0 16px;border:1px solid var(--btnline);border-radius:10px;background:var(--btnbg);font-weight:600}
+.ghost:disabled{opacity:.5;cursor:not-allowed}
+#layout{max-width:1500px;margin:0 auto;padding:20px 24px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+#queue{flex:1 1 280px;max-width:320px;display:flex;flex-direction:column;gap:10px}
+#photo{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:14px}
+#context{flex:1 1 240px;max-width:290px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--off);border-radius:10px;padding:4px}
+.tabs button{flex:1 1 auto;min-height:38px;border:0;border-radius:8px;background:transparent;font-size:.8rem;font-weight:600;padding:0 8px}
+.tabs button[aria-pressed=true]{background:var(--card)}
+.help{margin:0;font-size:.8rem;color:var(--muted)}
+#rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 300px);overflow:auto}
+.row{width:100%;display:flex;align-items:center;gap:10px;padding:8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);text-align:left}
+.row[aria-current=true]{border-color:var(--accent);background:var(--soft)}
+.row img{width:64px;height:48px;object-fit:cover;border-radius:6px;flex:none;background:var(--off)}
+.row .t{min-width:0;flex:1}.row .t b{display:block;font-size:.85rem;overflow-wrap:anywhere}.row .t span{font-size:.75rem;color:var(--muted)}
+.row .st{font-size:.75rem;font-weight:700;white-space:nowrap;color:var(--ok)}.row .st.todo{color:var(--warn)}
+.readonly{cursor:default}
+.chip{display:inline-block;padding:4px 12px;border-radius:99px;font-size:.8rem;font-weight:700}
+.chip.worse{background:#fdebd9;color:#8a3209}.chip.repaired{background:#dcebfa;color:#0b4f80}.chip.same{background:#ecEAE5;color:#3f3d39}.chip.cant_tell{background:#efe4f6;color:#5e2a7a}.chip.none{background:#ecEAE5;color:#3f3d39}
+@media(prefers-color-scheme:dark){.chip.worse{background:#4a2410;color:#fbc9a0}.chip.repaired{background:#12344f;color:#b4d8f5}.chip.same,.chip.none{background:#34322e;color:#d6d3cc}.chip.cant_tell{background:#3d2750;color:#e3c9f2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ailine{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.ailine .reason{flex:1 1 300px;font-size:1rem}
+.flags{margin:6px 0 0;padding:0;list-style:none;font-size:.85rem;color:var(--warn)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair figure{margin:0}.pair img{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--off);border-radius:12px;display:block}
+figcaption{font-size:.8rem;color:var(--muted);margin-top:4px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:6px 0}
+.ctl .lab{min-width:150px;font-weight:600;font-size:.9rem}
+.cond{min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--btnline);background:var(--btnbg);font-weight:600;font-size:.9rem}
+.cond[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.cond:disabled{opacity:.45;cursor:not-allowed}
+kbd{font:inherit;font-size:.7rem;border:1px solid var(--btnline);border-radius:4px;padding:0 4px;margin-left:6px;opacity:.85}
+.msg{color:#b91c1c;font-weight:600;min-height:1.2em}@media(prefers-color-scheme:dark){.msg{color:#ff9b9b}}
+.done h2{margin:.2rem 0}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.stats b{display:block;font-size:1.8rem;line-height:1.1}
+.changes{list-style:none;margin:0;padding:0}.changes li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.changes .n{min-width:220px;font-weight:600}
+@media(max-width:900px){#queue,#context{max-width:none}.pair{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 <header id="head"></header>
@@ -13,6 +68,282 @@
 <main id="photo"></main>
 <aside id="context"></aside>
 </div>
+<section id="donepanel" class="done" hidden style="max-width:1100px;margin:0 auto;padding:24px"></section>
 <script src="/static/logic.js"></script>
+<script>
+"use strict";
+// Everything from the run (captions, report text, notes, file names) goes in with textContent or attributes, never as HTML.
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v === true) n.setAttribute(k, '');
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  n.append(...kids.flat().filter((x) => x != null && x !== false));
+  return n;
+};
+const LABEL = { same: 'Same', worse: 'Worse', repaired: 'Repaired', cant_tell: "Can't tell" };
+const CONDS = ['same', 'worse', 'repaired', 'cant_tell'];
+const ORDER = ['worse', 'repaired', 'cant_tell', 'same'];
+const rid = (/^\/runs\/([^/]+)\/review\/?$/.exec(location.pathname) || [])[1];
+const base = '/runs/' + encodeURIComponent(rid) + '/';
+const api = '/api/runs/' + encodeURIComponent(rid);
+
+const S = { res: null, photos: {}, rows: [], reviews: {}, cond: {}, tab: 'needs', cur: null, made: {}, dirty: false, view: 'review', msg: '', busy: false };
+
+const plainFlag = (f) => /close to the cutoff/.test(f) ? 'Weak match: it looked only a little like the report photo.'
+  : /not sure it is the same item/.test(f) ? "The AI wasn't sure this is the same item."
+  : /AI says same/.test(f) ? 'The AI saw no change. Repairs and small damage are often missed.'
+  : /verdict failed/.test(f) ? 'The AI check failed for this photo.'
+  : /few matched points/.test(f) ? 'Few matching points between the photos.' : f;
+const rowOf = (id) => S.rows.find((r) => r.report_photo === id);
+const photoOf = (id) => S.photos[id] || { id, pages: [] };
+const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);  // some report captions are whole sentences
+const nameOf = (id) => clip(RW.itemName(photoOf(id)), 70);
+const condOf = (row) => {
+  const id = row.report_photo, rv = S.reviews[id];
+  return S.cond[id] || (rv && rv.status === 'changed' ? rv.verdict : RW.aiVerdict(row));
+};
+const lists = () => ({
+  needs: S.rows.filter((r) => RW.triage(r) === 'needs'),
+  fine: S.rows.filter((r) => RW.triage(r) === 'fine'),
+  all: S.rows,
+});
+const tabIds = () => (lists()[S.tab] || []).map((r) => r.report_photo);
+const decided = () => S.rows.filter((r) => S.reviews[r.report_photo]).length;
+const visitDate = () => S.rows.reduce((m, r) => ((r.date || '') > m ? r.date : m), '').slice(0, 10);
+
+async function save(id, body) {
+  const rv = S.reviews[id];
+  const payload = { report_photo: id, ...body, ...(rv && rv.note ? { note: rv.note } : {}) };
+  S.msg = '';
+  try {
+    const res = await fetch(api + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { S.msg = typeof data.detail === 'string' ? data.detail : 'Could not save that decision.'; return false; }
+    if (body.status === 'clear') delete S.reviews[id]; else S.reviews[id] = data;
+    delete S.cond[id];
+    S.dirty = true;
+    return true;
+  } catch (err) {
+    S.msg = 'Could not reach the app. Nothing was saved.';
+    return false;
+  }
+}
+
+// Key presses and clicks run one after another, in order, so a fast keyboard never loses a decision while a save is in flight.
+let chain = Promise.resolve();
+const queued = (fn) => { chain = chain.then(fn).catch(() => {}); return chain; };
+
+const decide = (choice) => queued(async () => {
+  const row = rowOf(S.cur);
+  if (!row) return;
+  const ok = await save(row.report_photo, RW.reviewBody(choice, condOf(row), RW.aiVerdict(row)));
+  if (ok) {
+    const next = RW.nextUndecided(tabIds(), S.reviews, S.cur);
+    if (next) S.cur = next;
+  }
+  render();
+});
+
+const setCondition = (c) => queued(async () => {
+  const row = rowOf(S.cur);
+  if (!row) return;
+  const state = RW.stateOf(S.reviews[row.report_photo]);
+  if (state === 'keep' || state === 'wrong') return;
+  if (state === 'use') await save(row.report_photo, RW.reviewBody('use', c, RW.aiVerdict(row)));  // already approved: save the changed condition now
+  else S.cond[row.report_photo] = c;
+  render();
+});
+
+const approveFine = () => queued(async () => {
+  for (const r of lists().fine.filter((x) => !S.reviews[x.report_photo])) {
+    if (!(await save(r.report_photo, RW.reviewBody('use', null, RW.aiVerdict(r))))) break;
+  }
+  render();
+});
+
+const undo = () => queued(async () => { await save(S.cur, { status: 'clear' }); render(); });
+
+async function buildPdf() {
+  S.busy = true; S.msg = ''; render();
+  try {
+    const res = await fetch(api + '/pdf', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) S.msg = typeof data.detail === 'string' ? data.detail : 'Could not make the PDF.';
+    else { S.made = data; S.dirty = false; S.view = 'done'; }
+  } catch (err) { S.msg = 'Could not reach the app.'; }
+  S.busy = false;
+  render();
+}
+
+const select = (id) => queued(async () => { S.cur = id; S.msg = ''; render(); });
+const step = (d) => queued(async () => {  // move d photos along the current list
+  const ids = tabIds(), to = ids[ids.indexOf(S.cur) + d];
+  if (to) { S.cur = to; S.msg = ''; render(); }
+});
+function setTab(t) {
+  S.tab = t;
+  const ids = tabIds();
+  if (!ids.includes(S.cur)) S.cur = RW.nextUndecided(ids, S.reviews, null) || ids[0] || null;
+  render();
+}
+
+function header() {
+  const total = S.rows.length, done = decided(), left = total - done;
+  const act = !total ? el('button', { class: 'primary', disabled: true, text: 'Nothing to update' })
+    : S.made.at && !S.dirty ? el('button', { class: 'primary', text: 'See the updated report', onclick: () => { S.view = 'done'; render(); } })
+    : el('button', { class: 'primary', disabled: left > 0 || S.busy, text: left > 0 ? 'Build updated PDF · ' + left + ' left' : (S.made.at ? 'Rebuild PDF' : 'Build updated PDF'), onclick: buildPdf });
+  $('head').replaceChildren(
+    el('a', { href: '/', text: '← Your reports' }),
+    el('div', { class: 'title' }, el('h1', { text: S.res.pdf }),
+      el('span', { class: 'sub', text: 'Report ' + S.res.report_date + (visitDate() ? ' · new photos from ' + visitDate() : '') + ' · ' + total + ' photos matched' })),
+    el('div', { class: 'progress' }, el('span', { class: 'sub', text: done + ' of ' + total + ' decided' }),
+      el('div', { class: 'bar' }, el('i', { style: 'width:' + (total ? Math.round(100 * done / total) : 0) + '%' }))),
+    el('a', { href: base + 'report.html', text: 'Printable report' }),
+    act);
+}
+
+const TAB_HELP = {
+  needs: 'The AI saw no change, wasn’t sure, or the match is weak. These are where it slips, so look at them first.',
+  fine: 'The AI saw a change and nothing was flagged.',
+  all: 'Every matched photo, in report order.',
+  nomatch: 'New photos that matched no report photo, or were set aside. They are not in the updated PDF.',
+  nonew: 'Report photos nobody re-photographed on this visit.',
+};
+
+function queue() {
+  const L = lists();
+  const tabs = [['needs', 'Needs you · ' + L.needs.length], ['fine', 'Looks fine · ' + L.fine.length], ['all', 'All · ' + L.all.length],
+    ['nomatch', 'Not matched · ' + (S.res.no_match.length + S.res.set_aside.length)], ['nonew', 'No new photo · ' + S.res.no_new_photo.length]];
+  const readonly = S.tab === 'nomatch' || S.tab === 'nonew';
+  let items;
+  if (S.tab === 'nomatch') items = [...S.res.no_match.map((r) => ({ img: r.image, t: r.name, s: 'No report photo matched' })),
+    ...S.res.set_aside.map((r) => ({ img: r.image, t: r.name, s: 'Set aside: ' + r.reason }))];
+  else if (S.tab === 'nonew') items = S.res.no_new_photo.map((id) => ({ img: photoOf(id).path, t: nameOf(id), s: 'Page ' + (photoOf(id).pages[0] || '?') }));
+  else items = (L[S.tab] || []).map((r) => {
+    const st = RW.stateOf(S.reviews[r.report_photo]);
+    const ai = RW.aiVerdict(r);
+    return { id: r.report_photo, img: r.image, t: nameOf(r.report_photo), s: 'p.' + (photoOf(r.report_photo).pages[0] || '?') + ' · AI: ' + (ai ? LABEL[ai] : 'no verdict'),
+      st: st === 'use' ? '✓ Use new' : st === 'keep' ? '✓ Kept old' : st === 'wrong' ? '✓ Moved' : RW.triage(r) === 'needs' ? 'Check' : '', todo: !st };
+  });
+  const fineLeft = L.fine.filter((r) => !S.reviews[r.report_photo]).length;
+  $('queue').replaceChildren(...[
+    el('div', { class: 'tabs', role: 'group', 'aria-label': 'Queue' }, tabs.map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(S.tab === k), text: l, onclick: () => setTab(k) }))),
+    el('p', { class: 'help', text: TAB_HELP[S.tab] }),
+    el('ul', { id: 'rows' }, items.map((it) => el('li', {}, el('button', {
+      type: 'button', class: 'row' + (readonly ? ' readonly' : ''), 'aria-current': String(it.id === S.cur && !readonly),
+      onclick: readonly ? null : () => select(it.id),
+    }, el('img', { src: base + it.img, alt: '', loading: 'lazy' }), el('span', { class: 't' }, el('b', { text: it.t }), el('span', { text: it.s })),
+      it.st !== undefined ? el('span', { class: 'st' + (it.todo ? ' todo' : ''), text: it.st }) : null)))),
+    S.tab !== 'needs' && !readonly && fineLeft && S.rows.length
+      ? el('button', { type: 'button', class: 'ghost', text: 'Approve the ' + fineLeft + ' that look fine', onclick: approveFine }) : null,
+    S.tab !== 'needs' && !readonly && fineLeft ? el('span', { class: 'help', text: 'Approves the new photo for each, with the AI’s condition. You can still open any of them.' }) : null].filter(Boolean));
+}
+
+function photoColumn() {
+  const row = rowOf(S.cur);
+  if (S.tab === 'nomatch' || S.tab === 'nonew') {
+    $('photo').replaceChildren(el('div', { class: 'card' }, el('b', { text: S.tab === 'nomatch' ? 'Not matched' : 'No new photo' }),
+      el('p', { text: TAB_HELP[S.tab] + ' This list is read-only.' })));
+    return;
+  }
+  if (!row) { $('photo').replaceChildren(el('div', { class: 'card' }, el('p', { text: 'No photos in this list.' }))); return; }
+  const id = row.report_photo, old = photoOf(id), ai = RW.aiVerdict(row), rv = S.reviews[id], state = RW.stateOf(rv), cond = condOf(row);
+  const ids = tabIds(), at = ids.indexOf(id);
+  const v = row.verdict;
+  $('photo').replaceChildren(
+    el('div', { class: 'ctl' }, el('h2', { style: 'margin:0;font-size:1.5rem;flex:1 1 auto;overflow-wrap:anywhere', text: nameOf(id) }),
+      el('span', { class: 'sub', text: 'Page ' + (old.pages[0] || '?') + ' · photo ' + (at + 1) + ' of ' + ids.length })),
+    el('div', { class: 'card' }, el('div', { class: 'ailine' },
+      el('span', { class: 'chip ' + (ai || 'none'), text: ai ? 'AI: ' + LABEL[ai] : 'No AI verdict' }),
+      el('span', { class: 'reason', text: v ? (v.reason || v.error || '') : 'The AI check was not run for this report.' })),
+      (row.flags && row.flags.length) ? el('ul', { class: 'flags' }, row.flags.map((f) => el('li', { text: plainFlag(f) }))) : null),
+    el('div', { class: 'pair' },
+      el('figure', {}, el('img', { src: base + old.path, alt: 'Report photo ' + id }), el('figcaption', { text: 'In the report' })),
+      el('figure', {}, el('img', { src: base + row.image, alt: 'New photo ' + row.name }), el('figcaption', { text: 'New' + (row.date ? ' · ' + row.date.slice(0, 10) : '') }))),
+    el('div', { class: 'card' },
+      el('div', { class: 'ctl' }, el('span', { class: 'lab', text: 'Condition now' }),
+        CONDS.map((c, i) => el('button', { type: 'button', class: 'cond', 'aria-pressed': String(cond === c), disabled: state === 'keep' || state === 'wrong', onclick: () => setCondition(c) }, LABEL[c], el('kbd', { text: String(i + 1) }))),
+        el('span', { class: 'sub', text: S.cond[id] || (rv && rv.status === 'changed') ? 'Changed from the AI' : ai ? 'Picked by the AI' : 'Not set' })),
+      el('div', { class: 'ctl' }, el('span', { class: 'lab', text: 'In the updated PDF' }),
+        el('button', { type: 'button', class: 'primary', onclick: () => decide('use') }, 'Use the new photo', el('kbd', { text: 'A' })),
+        el('button', { type: 'button', class: 'ghost', onclick: () => decide('keep') }, 'Keep the old photo', el('kbd', { text: 'K' })),
+        el('button', { type: 'button', class: 'ghost', onclick: () => decide('wrong') }, 'Not the same spot', el('kbd', { text: 'W' })),
+        state ? el('button', { type: 'button', class: 'ghost', text: 'Undo', onclick: undo }) : null),
+      el('div', { class: 'msg', role: 'alert', text: S.msg })));
+}
+
+function donePanel() {
+  const used = S.rows.filter((r) => RW.stateOf(S.reviews[r.report_photo]) === 'use');
+  const count = (c) => used.filter((r) => condOf(r) === c).length;
+  const kept = S.rows.filter((r) => ['keep', 'wrong'].includes(RW.stateOf(S.reviews[r.report_photo]))).length;
+  const list = [...used].sort((a, b) => ORDER.indexOf(condOf(a)) - ORDER.indexOf(condOf(b)));
+  const stat = (n, t) => el('div', {}, el('b', { text: String(n) }), el('span', { class: 'sub', text: t }));
+  $('donepanel').replaceChildren(
+    el('p', {}, el('a', { href: '#', text: '← Back to review', onclick: (e) => { e.preventDefault(); S.view = 'review'; render(); } })),
+    el('h2', { text: 'Your updated report is ready' }),
+    el('p', { text: (S.made.photos || used.length) + ' photos swapped in' + (S.made.places ? ' at ' + S.made.places + ' places' : '') + '. Each has a small "Photo updated" line, and the last page lists the changes. Your original PDF is untouched.' }),
+    el('div', { class: 'ctl' },
+      el('a', { class: 'primary', style: 'display:inline-flex;align-items:center;text-decoration:none', href: api + '/report_updated.pdf', download: true, text: 'Download updated PDF' }),
+      el('a', { class: 'ghost', style: 'display:inline-flex;align-items:center;text-decoration:none', href: api + '/export.csv', download: true, text: 'Download the changes as a spreadsheet' })),
+    el('div', { class: 'stats' }, stat(count('worse'), 'got worse'), stat(count('repaired'), 'were repaired'), stat(kept, 'kept the old photo'), stat(S.res.no_new_photo.length, 'report photos with no new photo')),
+    el('div', { class: 'card' }, el('h3', { style: 'margin:.2rem 0', text: 'What changed, worst first' }),
+      el('ul', { class: 'changes' }, list.map((r) => {
+        const c = condOf(r), rv = S.reviews[r.report_photo];
+        return el('li', {}, el('span', { class: 'chip ' + (c || 'none'), text: c ? LABEL[c] : 'No verdict' }), el('span', { class: 'n', text: nameOf(r.report_photo) }),
+          el('span', { class: 'sub', text: 'p.' + (photoOf(r.report_photo).pages[0] || '?') + ((r.verdict && r.verdict.reason) ? ' · ' + r.verdict.reason : '') + (rv && rv.note ? ' · Note: ' + rv.note : '') }));
+      }))));
+}
+
+function render() {
+  const rows = $('rows'), keep = rows ? rows.scrollTop : 0;
+  const reviewing = S.view === 'review';
+  $('layout').hidden = !reviewing;
+  $('donepanel').hidden = reviewing;
+  header();
+  if (reviewing) {
+    queue(); photoColumn();
+    const r = $('rows'); r.scrollTop = keep;
+    const cur = r.querySelector('[aria-current=true]');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  } else donePanel();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (RW.isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || S.view !== 'review') return;
+  const k = e.key.toLowerCase();
+  if (k === 'a') decide('use');
+  else if (k === 'k') decide('keep');
+  else if (k === 'w') decide('wrong');
+  else if (k.length === 1 && k >= '1' && k <= '4') setCondition(CONDS[Number(k) - 1]);
+  else if (e.key === 'ArrowDown') step(1);
+  else if (e.key === 'ArrowUp') step(-1);
+  else return;
+  e.preventDefault();
+});
+
+(async () => {
+  try {
+    const [res, reviews, made] = await Promise.all([
+      fetch(base + 'results.json').then((r) => r.json()),
+      fetch(api + '/review').then((r) => (r.ok ? r.json() : {})),
+      fetch(api + '/pdf').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]);
+    S.res = res; S.reviews = reviews; S.made = made;
+    S.photos = Object.fromEntries(res.report.photos.map((p) => [p.id, p]));
+    S.rows = [...res.replaced].sort((a, b) => (photoOf(a.report_photo).pages[0] || 0) - (photoOf(b.report_photo).pages[0] || 0));
+    S.tab = lists().needs.length ? 'needs' : 'all';
+    S.cur = RW.nextUndecided(tabIds(), S.reviews, null) || tabIds()[0] || null;
+    render();
+  } catch (err) {
+    $('head').replaceChildren(el('a', { href: '/', text: '← Your reports' }), el('span', { class: 'msg', text: 'This run could not be opened.' }));
+  }
+})();
+</script>
 </body>
 </html>
