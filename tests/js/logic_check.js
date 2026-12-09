@@ -73,3 +73,14 @@ assert.strictEqual(RW.itemName({ id: 'p1', caption: '  ', pages: [3, 9] }), 'Pho
 assert.strictEqual(RW.itemName({ id: 'p1', pages: [] }), 'Photo p1');
 
 console.log('logic ok');
+
+// Final review fixes: a range input is not typing; a PDF is out of date when a decision came after it or one was undone
+assert.strictEqual(RW.isTyping({ tagName: 'INPUT', type: 'range' }), false);
+assert.strictEqual(RW.isTyping({ tagName: 'INPUT', type: 'text' }), true);
+assert.strictEqual(RW.pdfStale({ p1: { at: '2026-12-09T10:00:00' } }, { at: '2026-12-09T10:05:00' }, 1), false);
+assert.strictEqual(RW.pdfStale({ p1: { at: '2026-12-09T10:06:00' } }, { at: '2026-12-09T10:05:00' }, 1), true);   // changed after the build
+assert.strictEqual(RW.pdfStale({ p1: { at: '2026-12-09T10:00:00' } }, { at: '2026-12-09T10:05:00' }, 2), true);   // one was undone
+assert.strictEqual(RW.pdfStale({}, {}, 2), false);                                                              // never built
+console.log('final-review checks ok');
+assert.strictEqual(RW.pdfStale({ p1: { at: '2026-12-09T10:05:00' } }, { at: '2026-12-09T10:05:00' }, 1), true);   // same second: err toward "rebuild"
+console.log('tie ok');

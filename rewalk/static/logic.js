@@ -61,11 +61,14 @@ const RW = (() => {
   };
 
   // Keys are ignored while the engineer types a note.
-  const isTyping = (t) => !!t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable === true);
+  const isTyping = (t) => !!t && ((t.tagName === 'INPUT' && t.type !== 'range') || ['TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable === true);  // the compare slider keeps focus after a drag and is not typing
+
+  // A built PDF is out of date when a decision came after it, or a photo was undecided since.
+  const pdfStale = (reviews, made, total) => !!(made && made.at) && (Object.keys(reviews).length < total || Object.values(reviews).some((r) => (r.at || '') >= made.at));
 
   const itemName = (p) => ((p.caption || '').trim()) || (p.pages && p.pages.length ? 'Photo on page ' + p.pages[0] : 'Photo ' + p.id);
 
-  return { triage, aiVerdict, reviewBody, stateOf, nextUndecided, runSteps, isTyping, itemName };
+  return { triage, aiVerdict, reviewBody, stateOf, nextUndecided, runSteps, isTyping, pdfStale, itemName };
 })();
 
 if (typeof module !== 'undefined') module.exports = RW;

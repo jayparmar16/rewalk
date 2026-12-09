@@ -153,53 +153,61 @@ async function save(id, body) {
   }
 }
 
-// Key presses and clicks run one after another, in order, so a fast keyboard never loses a decision while a save is in flight.
+// Saves run one after another, in order, so a fast keyboard never loses a decision while a save is in flight.
+// Each action reads the photo id when the key is pressed, so it acts on the photo the engineer was looking at, not the one current when it runs.
 let chain = Promise.resolve();
-const queued = (fn) => { chain = chain.then(fn).catch(() => {}); return chain; };
+const queued = (fn) => { chain = chain.then(fn).catch((err) => { S.msg = 'Something went wrong: ' + (err && err.message || err); render(); }); return chain; };
 
-const doDecide = async (choice, match) => {
-  const row = rowOf(S.cur);
+const doDecide = async (id, choice, match) => {
+  const row = rowOf(id);
   if (!row) return;
-  const ok = await save(row.report_photo, RW.reviewBody(choice, condOf(row), RW.aiVerdict(row), match));
-  if (ok) {
+  const ok = await save(id, RW.reviewBody(choice, condOf(row), RW.aiVerdict(row), match));
+  if (ok && S.cur === id) {  // move on only if the engineer is still on this photo
     S.pick = false;
-    const next = RW.nextUndecided(tabIds(), S.reviews, S.cur);
+    const next = RW.nextUndecided(tabIds(), S.reviews, id);
     if (next) S.cur = next;
   }
   render();
 };
-const decide = (choice, match) => queued(() => doDecide(choice, match));
+const decide = (choice, match) => { const id = S.cur; return queued(() => doDecide(id, choice, match)); };
 // "Not the same spot": with candidates, open the picker in the context column; without (old runs), keep the old photo.
-const wrong = () => queued(async () => {
-  const row = rowOf(S.cur);
-  if (row && row.top && row.top.length) { S.pick = true; render(); } else await doDecide('wrong');
-});
+const wrong = () => {
+  const id = S.cur;
+  return queued(async () => {
+    const row = rowOf(id);
+    if (row && row.top && row.top.length) { if (S.cur === id) { S.pick = true; render(); } } else await doDecide(id, 'wrong');
+  });
+};
 const bodyFrom = (rv) => ({ status: rv.status, ...(rv.verdict ? { verdict: rv.verdict } : {}), ...(rv.match ? { match: rv.match } : {}) });
 const saveNote = (id) => queued(async () => {
   const rv = S.reviews[id];
   if (!rv || (rv.note || '') === (S.notes[id] || '')) return;  // no decision yet: the note waits for it
   await save(id, bodyFrom(rv));
-  render();
+  header();  // not render(): that would rebuild the note box while the engineer may still be typing in it
+  const m = document.querySelector('.msg'); if (m) m.textContent = S.msg;
 });
 
-const setCondition = (c) => queued(async () => {
-  const row = rowOf(S.cur);
-  if (!row) return;
-  const state = RW.stateOf(S.reviews[row.report_photo]);
-  if (state === 'keep' || state === 'wrong') return;
-  if (state === 'use') await save(row.report_photo, RW.reviewBody('use', c, RW.aiVerdict(row)));  // already approved: save the changed condition now
-  else S.cond[row.report_photo] = c;
-  render();
-});
+const setCondition = (c) => {
+  const id = S.cur;
+  return queued(async () => {
+    const row = rowOf(id);
+    if (!row) return;
+    const state = RW.stateOf(S.reviews[id]);
+    if (state === 'keep' || state === 'wrong') return;
+    if (state === 'use') await save(id, RW.reviewBody('use', c, RW.aiVerdict(row)));  // already approved: save the changed condition now
+    else S.cond[id] = c;
+    render();
+  });
+};
 
 const approveFine = () => queued(async () => {
   for (const r of lists().fine.filter((x) => !S.reviews[x.report_photo])) {
-    if (!(await save(r.report_photo, RW.reviewBody('use', null, RW.aiVerdict(r))))) break;
+    if (!(await save(r.report_photo, RW.reviewBody('use', S.cond[r.report_photo] || null, RW.aiVerdict(r))))) break;  // a condition the engineer already chose is kept
   }
   render();
 });
 
-const undo = () => queued(async () => { await save(S.cur, { status: 'clear' }); render(); });
+const undo = () => { const id = S.cur; return queued(async () => { await save(id, { status: 'clear' }); render(); }); };
 
 async function buildPdf() {
   S.busy = true; S.msg = ''; render();
@@ -213,11 +221,11 @@ async function buildPdf() {
   render();
 }
 
-const select = (id) => queued(async () => { S.cur = id; S.msg = ''; render(); });
-const step = (d) => queued(async () => {  // move d photos along the current list
+const select = (id) => { S.cur = id; S.msg = ''; render(); };  // moving around is never queued behind saves
+const step = (d) => {  // move d photos along the current list
   const ids = tabIds(), to = ids[ids.indexOf(S.cur) + d];
-  if (to) { S.cur = to; S.msg = ''; render(); }
-});
+  if (to) select(to);
+};
 function setTab(t) {
   S.tab = t;
   const ids = tabIds();
@@ -395,6 +403,7 @@ function donePanel() {
     el('div', { class: 'ctl' },
       el('a', { class: 'primary', style: 'display:inline-flex;align-items:center;text-decoration:none', href: api + '/report_updated.pdf', download: true, text: 'Download updated PDF' }),
       el('a', { class: 'ghost', style: 'display:inline-flex;align-items:center;text-decoration:none', href: api + '/export.csv', download: true, text: 'Download the changes as a spreadsheet' })),
+    (S.made.skipped && S.made.skipped.length) ? el('div', { class: 'card' }, el('b', { text: 'Left as they were' }), el('ul', { class: 'flags' }, S.made.skipped.map((t) => el('li', { text: t })))) : document.createDocumentFragment(),  // replaceChildren would print a null as text
     el('div', { class: 'stats' }, stat(count('worse'), 'got worse'), stat(count('repaired'), 'were repaired'), stat(kept, 'kept the old photo'), stat(S.res.no_new_photo.length, 'report photos with no new photo')),
     el('div', { class: 'card' }, el('h3', { style: 'margin:.2rem 0', text: 'What changed, worst first' }),
       el('ul', { class: 'changes' }, list.map((r) => {
@@ -406,6 +415,8 @@ function donePanel() {
 
 function render() {
   const rows = $('rows'), keep = rows ? rows.scrollTop : 0;
+  const hadNote = document.activeElement && document.activeElement.classList.contains('note');
+  const sel = hadNote ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const reviewing = S.view === 'review';
   $('layout').hidden = !reviewing;
   $('donepanel').hidden = reviewing;
@@ -416,11 +427,13 @@ function render() {
     const cur = r.querySelector('[aria-current=true]');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
   } else donePanel();
+  if (hadNote) { const n = document.querySelector('textarea.note'); if (n) { n.focus(); n.setSelectionRange(...sel); } }  // a re-render must not take the keyboard from a note being typed
 }
 
 document.addEventListener('keydown', (e) => {
   if (RW.isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || S.view !== 'review') return;
   const k = e.key.toLowerCase();
+  if (e.repeat && 'akw1234'.includes(k) && k.length === 1) { e.preventDefault(); return; }  // a held key must not decide a run of photos
   if (k === 'a') decide('use');
   else if (k === 'k') decide('keep');
   else if (k === 'w') wrong();
@@ -445,6 +458,7 @@ document.addEventListener('keyup', (e) => {
       fetch(api + '/pdf').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     S.res = res; S.reviews = reviews; S.made = made;
+    S.dirty = RW.pdfStale(reviews, made, res.replaced.length);  // a PDF built before the latest decisions is not current
     S.photos = Object.fromEntries(res.report.photos.map((p) => [p.id, p]));
     S.rows = [...res.replaced].sort((a, b) => (photoOf(a.report_photo).pages[0] || 0) - (photoOf(b.report_photo).pages[0] || 0));
     S.tab = lists().needs.length ? 'needs' : 'all';
