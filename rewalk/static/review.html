@@ -59,6 +59,23 @@ kbd{font:inherit;font-size:.7rem;border:1px solid var(--btnline);border-radius:4
 .changes{list-style:none;margin:0;padding:0}.changes li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .changes .n{min-width:220px;font-weight:600}
 @media(max-width:900px){#queue,#context{max-width:none}.pair{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.modes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.frame{position:relative;aspect-ratio:4/3;width:min(100%,calc(72vh*4/3));background:var(--off);border-radius:12px;overflow:hidden;touch-action:none;user-select:none}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.frame .cliptop{position:absolute;inset:0}
+.frame .tag{position:absolute;top:10px;padding:3px 10px;border-radius:99px;background:rgba(20,19,17,.78);color:#fff;font-size:.75rem;font-weight:600}
+.handle{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+.sliderbox{display:flex;flex-direction:column;gap:8px}.sliderbox label{display:flex;align-items:center;gap:10px;font-size:.8rem;color:var(--muted)}.sliderbox input{flex:1;accent-color:var(--accent)}
+.keys{font-size:.75rem;color:var(--muted);margin:0}
+.pagebox{position:relative;border:1px solid var(--line);border-radius:6px;background:#fff;overflow:hidden}.pagebox img{width:100%;height:auto;display:block}
+.ol{position:absolute;border:3px solid #d97706;background:#d9770633;box-sizing:border-box}
+details.side{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}details.side summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.rtext{white-space:pre-wrap;font-size:.8rem;color:var(--muted);margin:8px 0 0;overflow-wrap:anywhere}
+.cands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.cand{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}.cand img{width:100%;height:70px;object-fit:cover;border-radius:6px;border:2px solid transparent}.cand.ai img{border-color:var(--accent)}.cand.picked img{border-color:var(--ok)}
+.cand button{min-height:36px;border:1px solid var(--btnline);border-radius:8px;background:var(--btnbg);font-size:.75rem;font-weight:600}
+textarea.note{width:100%;min-height:70px;border:1px solid var(--btnline);border-radius:8px;background:var(--btnbg);color:var(--fg);font:inherit;padding:8px}
 </style>
 </head>
 <body>
@@ -93,7 +110,7 @@ const rid = (/^\/runs\/([^/]+)\/review\/?$/.exec(location.pathname) || [])[1];
 const base = '/runs/' + encodeURIComponent(rid) + '/';
 const api = '/api/runs/' + encodeURIComponent(rid);
 
-const S = { res: null, photos: {}, rows: [], reviews: {}, cond: {}, tab: 'needs', cur: null, made: {}, dirty: false, view: 'review', msg: '', busy: false };
+const S = { mode: sessionStorage.getItem('rw.mode') || 'side', pos: 50, pick: false, notes: {}, res: null, photos: {}, rows: [], reviews: {}, cond: {}, tab: 'needs', cur: null, made: {}, dirty: false, view: 'review', msg: '', busy: false };
 
 const plainFlag = (f) => /close to the cutoff/.test(f) ? 'Weak match: it looked only a little like the report photo.'
   : /not sure it is the same item/.test(f) ? "The AI wasn't sure this is the same item."
@@ -119,7 +136,8 @@ const visitDate = () => S.rows.reduce((m, r) => ((r.date || '') > m ? r.date : m
 
 async function save(id, body) {
   const rv = S.reviews[id];
-  const payload = { report_photo: id, ...body, ...(rv && rv.note ? { note: rv.note } : {}) };
+  const note = S.notes[id] !== undefined ? S.notes[id] : (rv && rv.note);  // a note typed before any decision rides along with the first one
+  const payload = { report_photo: id, ...body, ...(note ? { note } : {}) };
   S.msg = '';
   try {
     const res = await fetch(api + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -139,14 +157,28 @@ async function save(id, body) {
 let chain = Promise.resolve();
 const queued = (fn) => { chain = chain.then(fn).catch(() => {}); return chain; };
 
-const decide = (choice) => queued(async () => {
+const doDecide = async (choice, match) => {
   const row = rowOf(S.cur);
   if (!row) return;
-  const ok = await save(row.report_photo, RW.reviewBody(choice, condOf(row), RW.aiVerdict(row)));
+  const ok = await save(row.report_photo, RW.reviewBody(choice, condOf(row), RW.aiVerdict(row), match));
   if (ok) {
+    S.pick = false;
     const next = RW.nextUndecided(tabIds(), S.reviews, S.cur);
     if (next) S.cur = next;
   }
+  render();
+};
+const decide = (choice, match) => queued(() => doDecide(choice, match));
+// "Not the same spot": with candidates, open the picker in the context column; without (old runs), keep the old photo.
+const wrong = () => queued(async () => {
+  const row = rowOf(S.cur);
+  if (row && row.top && row.top.length) { S.pick = true; render(); } else await doDecide('wrong');
+});
+const bodyFrom = (rv) => ({ status: rv.status, ...(rv.verdict ? { verdict: rv.verdict } : {}), ...(rv.match ? { match: rv.match } : {}) });
+const saveNote = (id) => queued(async () => {
+  const rv = S.reviews[id];
+  if (!rv || (rv.note || '') === (S.notes[id] || '')) return;  // no decision yet: the note waits for it
+  await save(id, bodyFrom(rv));
   render();
 });
 
@@ -263,9 +295,7 @@ function photoColumn() {
       el('span', { class: 'chip ' + (ai || 'none'), text: ai ? 'AI: ' + LABEL[ai] : 'No AI verdict' }),
       el('span', { class: 'reason', text: v ? (v.reason || v.error || '') : 'The AI check was not run for this report.' })),
       (row.flags && row.flags.length) ? el('ul', { class: 'flags' }, row.flags.map((f) => el('li', { text: plainFlag(f) }))) : null),
-    el('div', { class: 'pair' },
-      el('figure', {}, el('img', { src: base + old.path, alt: 'Report photo ' + id }), el('figcaption', { text: 'In the report' })),
-      el('figure', {}, el('img', { src: base + row.image, alt: 'New photo ' + row.name }), el('figcaption', { text: 'New' + (row.date ? ' · ' + row.date.slice(0, 10) : '') }))),
+    ...compare(row, old),
     el('div', { class: 'card' },
       el('div', { class: 'ctl' }, el('span', { class: 'lab', text: 'Condition now' }),
         CONDS.map((c, i) => el('button', { type: 'button', class: 'cond', 'aria-pressed': String(cond === c), disabled: state === 'keep' || state === 'wrong', onclick: () => setCondition(c) }, LABEL[c], el('kbd', { text: String(i + 1) }))),
@@ -273,9 +303,83 @@ function photoColumn() {
       el('div', { class: 'ctl' }, el('span', { class: 'lab', text: 'In the updated PDF' }),
         el('button', { type: 'button', class: 'primary', onclick: () => decide('use') }, 'Use the new photo', el('kbd', { text: 'A' })),
         el('button', { type: 'button', class: 'ghost', onclick: () => decide('keep') }, 'Keep the old photo', el('kbd', { text: 'K' })),
-        el('button', { type: 'button', class: 'ghost', onclick: () => decide('wrong') }, 'Not the same spot', el('kbd', { text: 'W' })),
+        el('button', { type: 'button', class: 'ghost', onclick: wrong }, 'Not the same spot', el('kbd', { text: 'W' })),
         state ? el('button', { type: 'button', class: 'ghost', text: 'Undo', onclick: undo }) : null),
-      el('div', { class: 'msg', role: 'alert', text: S.msg })));
+      el('div', { class: 'msg', role: 'alert', text: S.msg })),
+    el('p', { class: 'keys', text: 'A use new · K keep old · W not the same spot · 1–4 condition · ↑ ↓ move · S compare mode · hold Space to flip' }));
+}
+
+const MODES = [['side', 'Side by side'], ['slider', 'Slider'], ['flip', 'Flip']];
+const MODE_HINT = { side: 'Report photo on the left, new on the right.', slider: 'Drag across the photo to wipe between new and old.', flip: 'Small changes jump out when you flip back and forth. Hold Space.' };
+let setFlip = () => {};  // set by the flip view; Space and the hold button call it
+
+function compare(row, old) {
+  const oldSrc = base + old.path, newSrc = base + row.image;
+  const tag = (text, side) => el('span', { class: 'tag', style: side + ':10px', text });
+  const bar = el('div', { class: 'modes' },
+    el('div', { class: 'tabs', role: 'group', 'aria-label': 'Compare mode' }, MODES.map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(S.mode === k), text: l,
+      onclick: () => { S.mode = k; sessionStorage.setItem('rw.mode', k); render(); } }))),
+    el('span', { class: 'sub', text: MODE_HINT[S.mode] }));
+  setFlip = () => {};
+  if (S.mode === 'side') {
+    return [bar, el('div', { class: 'pair' },
+      el('figure', {}, el('img', { src: oldSrc, alt: 'Report photo ' + row.report_photo }), el('figcaption', { text: 'In the report' })),
+      el('figure', {}, el('img', { src: newSrc, alt: 'New photo ' + row.name }), el('figcaption', { text: 'New' + (row.date ? ' · ' + row.date.slice(0, 10) : '') })))];
+  }
+  if (S.mode === 'slider') {
+    const top = el('div', { class: 'cliptop' }, el('img', { src: newSrc, alt: 'New photo ' + row.name }));
+    const handle = el('div', { class: 'handle' });
+    const range = el('input', { type: 'range', min: '0', max: '100', 'aria-label': 'Slide between the new photo and the report photo' });
+    const frame = el('div', { class: 'frame' }, el('img', { src: oldSrc, alt: 'Report photo ' + row.report_photo }), top, handle, tag('New', 'left'), tag('In the report', 'right'));
+    const setPos = (p) => { S.pos = p; top.style.clipPath = 'inset(0 ' + (100 - p) + '% 0 0)'; handle.style.left = p + '%'; range.value = String(p); };  // no re-render while dragging
+    const move = (e) => { const r = frame.getBoundingClientRect(); setPos(Math.max(0, Math.min(100, Math.round((e.clientX - r.left) / r.width * 100)))); };
+    range.addEventListener('input', () => setPos(Number(range.value)));
+    frame.addEventListener('pointerdown', (e) => { frame.setPointerCapture(e.pointerId); move(e); });
+    frame.addEventListener('pointermove', (e) => { if (e.buttons) move(e); });
+    setPos(S.pos);
+    return [bar, el('div', { class: 'sliderbox' }, frame, el('label', {}, 'New', range, 'Report'))];
+  }
+  const oldImg = el('img', { src: oldSrc, alt: 'Report photo ' + row.report_photo, hidden: true });
+  const label = tag('New · ' + (row.date ? row.date.slice(0, 10) : ''), 'left');
+  const frame = el('div', { class: 'frame' }, el('img', { src: newSrc, alt: 'New photo ' + row.name }), oldImg, label);
+  setFlip = (on) => { oldImg.hidden = !on; label.textContent = on ? 'In the report' : 'New · ' + (row.date ? row.date.slice(0, 10) : ''); };
+  const hold = el('button', { type: 'button', class: 'ghost', text: 'Hold to see the report photo' });
+  for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointerleave', false]]) hold.addEventListener(ev, () => setFlip(on));
+  return [bar, frame, hold];
+}
+
+function contextColumn() {
+  const row = rowOf(S.cur);
+  if (!row || S.tab === 'nomatch' || S.tab === 'nonew') { $('context').replaceChildren(); return; }
+  const id = row.report_photo, old = photoOf(id), page = old.pages[0], rv = S.reviews[id];
+  const png = S.res.pages && S.res.pages[String(page)], size = S.res.page_sizes && S.res.page_sizes[String(page)];
+  const boxes = (size ? (old.places || []).filter((p) => p.page === page) : []).map((p) => {
+    const [x0, y0, x1, y1] = p.rect, [w, h] = size;
+    return el('span', { class: 'ol', style: 'left:' + x0 / w * 100 + '%;top:' + y0 / h * 100 + '%;width:' + (x1 - x0) / w * 100 + '%;height:' + (y1 - y0) / h * 100 + '%' });
+  });
+  const text = (old.text || '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 600);
+  const said = [old.caption, text].filter(Boolean).join('\n\n');
+  const cands = (row.top || []).filter((t) => S.photos[t.id]).map((t) => {
+    const ai = t.id === id, picked = rv && rv.match === t.id;
+    return el('div', { class: 'cand' + (ai ? ' ai' : '') + (picked ? ' picked' : '') },
+      el('img', { src: base + S.photos[t.id].path, alt: 'Candidate ' + t.id, loading: 'lazy' }),
+      el('span', { text: t.id + ' · ' + t.score.toFixed(2) + (ai ? ' · AI pick' : picked ? ' · your pick' : '') }),
+      ai ? null : el('button', { type: 'button', text: 'Use this one', onclick: () => decide('wrong', t.id) }));
+  });
+  const note = el('textarea', { class: 'note', maxlength: '2000', 'aria-label': 'Note for this photo' });
+  note.value = S.notes[id] !== undefined ? S.notes[id] : (rv && rv.note) || '';
+  note.addEventListener('input', () => { S.notes[id] = note.value; });
+  note.addEventListener('blur', () => saveNote(id));
+  $('context').replaceChildren(...[
+    png ? el('div', { class: 'card' }, el('b', { text: 'Where it goes' }), el('div', { class: 'pagebox', style: 'margin-top:8px' }, el('img', { src: base + png, alt: 'Report page ' + page, loading: 'lazy' }), boxes),
+      el('a', { href: base + png, target: '_blank', rel: 'noopener', text: 'Open page ' + page })) : null,
+    said ? el('details', { class: 'side', open: true }, el('summary', { text: 'What the report said' }), el('p', { class: 'rtext', text: said })) : null,
+    cands.length ? el('details', { class: 'side', open: S.pick, ontoggle: (e) => { S.pick = e.target.open; } }, el('summary', { text: 'Why this photo was matched' }),
+      el('p', { class: 'help', text: 'The report photos that look most like the new one. Not the right spot? Pick the right one, or none.' }), el('div', { class: 'cands' }, cands),
+      el('button', { type: 'button', class: 'ghost', style: 'margin-top:8px;width:100%', text: 'None of these', onclick: () => decide('keep') })) : null,
+    el('label', { class: 'card' }, el('b', { text: 'Note' }), note),
+  ].filter(Boolean));
+  if (S.pick) { const d = $('context').querySelector('details.side[open]:last-of-type'); if (d) d.scrollIntoView({ block: 'nearest' }); }
 }
 
 function donePanel() {
@@ -307,7 +411,7 @@ function render() {
   $('donepanel').hidden = reviewing;
   header();
   if (reviewing) {
-    queue(); photoColumn();
+    queue(); photoColumn(); contextColumn();
     const r = $('rows'); r.scrollTop = keep;
     const cur = r.querySelector('[aria-current=true]');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
@@ -319,12 +423,18 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'a') decide('use');
   else if (k === 'k') decide('keep');
-  else if (k === 'w') decide('wrong');
+  else if (k === 'w') wrong();
+  else if (k === 's') { S.mode = MODES[(MODES.findIndex((m) => m[0] === S.mode) + 1) % MODES.length][0]; sessionStorage.setItem('rw.mode', S.mode); render(); }
+  else if (e.key === ' ' && S.mode === 'flip') { if (!e.repeat) setFlip(true); }
   else if (k.length === 1 && k >= '1' && k <= '4') setCondition(CONDS[Number(k) - 1]);
   else if (e.key === 'ArrowDown') step(1);
   else if (e.key === 'ArrowUp') step(-1);
   else return;
   e.preventDefault();
+});
+
+document.addEventListener('keyup', (e) => {
+  if (e.key === ' ' && S.mode === 'flip' && !RW.isTyping(e.target)) { setFlip(false); e.preventDefault(); }
 });
 
 (async () => {
