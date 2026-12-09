@@ -6,6 +6,12 @@ You give it one PCA report (PDF) and a folder of new property photos. It finds w
 
 The plan, the test design and the decisions so far are in `plan.md`.
 
+**Project summary for a quick read:** [`docs/PROJECT_SUMMARY.md`](docs/PROJECT_SUMMARY.md) (what it does, the research behind it, the results).
+
+![Re-Walk: from two drops to a finished run](docs/demo/rewalk-demo-1-start.gif)
+
+![Re-Walk: reviewing and building the updated PDF](docs/demo/rewalk-demo-2-review.gif)
+
 **Where things stand (2026-12-01):**
 - Matching uses MegaLoc, and keeps its #1 if the score is at least 0.18. It was right on every real test photo.
 - Verdicts come from Luna. The best verdict prompt so far (Test 3b, "describe each photo, then compare") gets 91 of 100 on the Dallas set. It is not in the app yet.
