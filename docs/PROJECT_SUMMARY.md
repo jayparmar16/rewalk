@@ -1,7 +1,4 @@
 # Re-Walk: project summary
-
-**An application project, backed by the research it needed.** Re-Walk is a working web app that runs on the engineer's own computer. The experiments were run to decide how the app should work, not to publish a new method. Both parts are described below, with the numbers.
-
 ## The problem
 
 A Property Condition Assessment (PCA) is an engineer's report on the state of a building. It is a PDF with dozens of photos, one for each deficiency found, such as a cracked wall or a rusted pipe. A year or two later, the engineer walks the property again (a "re-walk"), takes new photos, and updates the report. Today that is manual work. For each of 25 to 70 photos, the engineer must find the old photo in the PDF, find the new photo of the same spot, decide whether the item got worse or was repaired, and swap the image.
@@ -48,11 +45,11 @@ The demo used the public Dallas City Hall PCA report (72 photos) and 25 new phot
 
 ![What the AI said about each kind of photo in Run 2](figures/fig4_demo_run.png)
 
-Every miss was the AI saying "same" about a damaged photo, mostly small damage, and every one was in the list the engineer checks first. The same photos got a 19 and a 17, so the AI's answer on borderline photos is not stable from run to run. That is the reason for the design: the AI does not have to be perfect, it has to be wrong in a way the engineer is pointed at. This is two runs on staged photos, so read it as an illustration, not a benchmark.
+Every miss was the AI saying "same" about a damaged photo, mostly small damage, and every one was in the list the engineer checks first. The same photos got a 19 and a 17, so the AI's answer on borderline photos is not stable from run to run. That is why the design sends every uncertain AI answer to the engineer first. Two runs on staged photos illustrate this and do not form a benchmark.
 
 ## The research behind the design
 
-Each design decision was made from a test, not a guess. The tests used the same kind of AI-edited photo sets (26 report items from one report, and 25 photos with 4 edits each from the Dallas report).
+Each design decision was made from a test and the tests used the same kind of AI-edited photo sets (26 report items from one report, and 25 photos with 4 edits each from the Dallas report).
 
 | Question | What we tried | Result | Decision in the app |
 |---|---|---|---|
@@ -71,11 +68,11 @@ Each design decision was made from a test, not a guess. The tests used the same 
 
 ![Approving by rule](figures/fig3_triage.png)
 
-In short: matching is solved for this setting; judging small damage is the hard part; the AI misses small changes by calling them "same"; and the practical answer is to send those cases to the engineer instead of chasing a perfect model.
+In short: matching is solved for this setting; judging small damage is the hard part; the AI misses small changes by calling them "same"; and the practical answer is to send those cases to the engineer.
 
 ## Limits
 
-- The test photos are **AI-edited copies** of real report photos (about $14 for 125 images). Real re-walk photos, with different light and angles, are the next test. The AI "same" edit is a re-draw, not a copy, so "same" is not scored in the verdict tests.
+- The test photos are **AI-edited copies** of real report photos (about $14 for 125 images). Real re-walk photos, with different light and angles, are the next test. The AI "same" edit is a fresh re-draw of the photo, so "same" is left out of the verdict scores.
 - Each damage category has 25 pairs, so one pair is 4 points; expect about 6 points of noise.
 - Minor damage is where verdicts fail most, and a repair that looks like a repaint is often called "same".
 - The 91-of-100 prompt is not in the app yet.
@@ -84,3 +81,22 @@ In short: matching is solved for this setting; judging small damage is the hard 
 ## How it is built
 
 A Python web app (FastAPI) with a plain HTML, CSS and JavaScript front end and no build step. PyMuPDF reads and rewrites the PDF, MegaLoc (PyTorch) matches the photos, and a vision-language model hosted on Azure gives the verdicts. It listens only on the engineer's own machine and has no login, and 199 automated tests cover the pipeline, the app and the shared browser logic.
+
+## Team and contributions
+
+Re-Walk was built by a team of two. The work is divided by the parts of the project.
+
+| Team member | Parts of the project |
+|---|---|
+| Ritvik Panchbhaiya | The test dataset (the AI-edited photos); the end-to-end pipeline and the review app, including the updated PDF; human-in-the-loop triage; limitations and next steps |
+| Jay Parmar | Photo matching (the embedder tests and the MegaLoc cutoff); verdict prompting and the reasoning tests; failure analysis; image alignment and change-map tests |
+
+## AI use statement
+
+| Tool | Used for |
+|---|---|
+| Claude Code (Anthropic) | Writing and revising the app code and its automated tests, the charts, the demo recording and video, and drafts of the README and this summary. The team directed the work and reviewed the results. |
+| gpt-image-1.5 (Azure OpenAI) | Generating the AI-edited test photos (unchanged, minor, moderate, severe, repaired). The team checked each image by eye. |
+| Luna (Azure OpenAI) | The vision-language model that gives the same, worse, repaired or can't tell verdicts, in the app and in the research tests. |
+| Qwen 3.5 4B and Gemma 4 12B (run locally with Ollama) | Local vision-language models in the research tests. Photos stay on the computer in these runs. |
+| MegaLoc, DINOv2, SigLIP 2, CLIP, LightGlue | Open vision models used as components for photo matching and the change-map tests. |

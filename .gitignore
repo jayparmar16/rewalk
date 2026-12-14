@@ -7,3 +7,13 @@ data/_dryrun_test_set/
 runs/
 *.zip
 __pycache__/
+
+# notes that only help AI assistants with coding
+plan.md
+flowcharts.md
+archive/PLAN_*.md
+docs/superpowers/
+PROJECT_FLOW.md
+research_options.md
+research_reasoning.md
+.superpowers/
