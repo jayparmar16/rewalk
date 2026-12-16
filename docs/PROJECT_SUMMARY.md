@@ -1,4 +1,6 @@
 # Re-Walk: project summary
+
+*Large Language Vision Model (CSCI 6907)*
 ## The problem
 
 A Property Condition Assessment (PCA) is an engineer's report on the state of a building. It is a PDF with dozens of photos, one for each deficiency found, such as a cracked wall or a rusted pipe. A year or two later, the engineer walks the property again (a "re-walk"), takes new photos, and updates the report. Today that is manual work. For each of 25 to 70 photos, the engineer must find the old photo in the PDF, find the new photo of the same spot, decide whether the item got worse or was repaired, and swap the image.
