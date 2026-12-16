@@ -20,3 +20,5 @@ research_reasoning.md
 docs/PROJECT_SUMMARY.pdf
 docs/PROJECT_SUMMARY.tex
 docs/figures/video_*.png
+*.docx
+/LLVM-*.pdf
