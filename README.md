@@ -98,6 +98,6 @@ Re-Walk was built by a team of two. The work is divided by the parts of the proj
 
 ## More
 
-- [Project summary](docs/PROJECT_SUMMARY.md) and its [PDF](docs/PROJECT_SUMMARY.pdf)
+- [Project summary](docs/PROJECT_SUMMARY.md)
 - [Technical notes](docs/TECHNICAL.md): setup details, flags, API, output files, every test
 - [results/findings.md](results/findings.md): all test numbers
