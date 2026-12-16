@@ -90,7 +90,7 @@ Re-Walk was built by a team of two. The work is divided by the parts of the proj
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic) | Writing and revising the app code and its automated tests, the charts, the demo recording and video, and drafts of the README and this summary. The team directed the work and reviewed the results. |
+| Claude Code (Anthropic) | Writing and revising the app code and its automated tests, and the charts. The team directed the work and reviewed the results. |
 | gpt-image-1.5 (Azure OpenAI) | Generating the AI-edited test photos (unchanged, minor, moderate, severe, repaired). The team checked each image by eye. |
 | Luna (Azure OpenAI) | The vision-language model that gives the same, worse, repaired or can't tell verdicts, in the app and in the research tests. |
 | Qwen 3.5 4B and Gemma 4 12B (run locally with Ollama) | Local vision-language models in the research tests. Photos stay on the computer in these runs. |
